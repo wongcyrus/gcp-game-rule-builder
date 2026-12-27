@@ -17,4 +17,6 @@ test_result.txt
 no_answer_test_result.txt
 wrong_answer_test_result.txt
 task_embeddings.json
+task_ideas_memory.json
+task_lessons.json
 *.log
