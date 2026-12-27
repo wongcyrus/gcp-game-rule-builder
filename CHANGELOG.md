@@ -1,0 +1,57 @@
+# Changelog — `gcp-game-rule-builder`
+
+All notable architecture decisions, live-run discoveries, bug fixes, and benchmarks for porting `aws-game-rule-builder` to Google Cloud (**Google ADK + Vertex AI Gemini + Terraform + Google MCP**) are documented here.
+
+---
+
+## [2026-12-27] — ADK Web UI Multi-Agent Graph & Tech Blog Draft
+
+### Added
+- **Multi-Agent ADK Web UI Graph (`adk_app/gcp_rule_builder/agent.py`)**: Declared 4 sub-agents (`idea_agent`, `generator_agent`, `reviewer_agent`, `fixer_agent`) with per-role `author` attribution and `EventActions(state_delta=...)` so ADK Web UI renders live agent-to-agent state transitions (captured on `173_vpc_flow_logs_create` in `recording_5.mp4` and `recording_6.mp4`).
+- **Documentation & Blog Draft (`docs/BLOG_DEVTO_GCP_PORT.md`, `docs/BLOG_CYCLE_DOSSIER.md`, `README.md`)**: Drafted the Dev.to-compatible Markdown post covering the AWS-to-GCP port, `after_model_callback` costing, `$10` vs. `$2` benchmarks, and YouTube demo placeholder.
+
+---
+
+## [2026-12-27] — ADK `after_model_callback` Costing, Developer Knowledge MCP Fix, Day-1 Terraform Bootstrap & `$2` Trace Benchmark
+
+### Live Benchmark: `$10` Sweep (19 Tasks) vs. `$2` Trace Run (5 Tasks)
+- **Zero-shot pass rate (`0` Fixer retries)**: Improved from **`52.6%` (`10/19`)** → **`80.0%` (`4/5`)** (`+27.4 pp`).
+- **Average cost per passing task**: Dropped from **`$0.3994/task`** (with Reviewer unbilled) → **`$0.3681/task`** (including `$0.0305/task` for the newly billed Reviewer; `$0.3376/task` excluding Reviewer, **`-15.5%`**).
+- **Independent 19-Task 2-Mode Verification (`scripts/run_task_sweep.py`)**: All **19 / 19** generated tasks (`101`–`155`) passed both `with_answer` (`full_answer`) and `skip_answer` (`SKIP_ANSWER_TESTS=True`) live on `gcp-game-sandbox-2026` (**100% pass rate** in `3,643.2s`, saved to `reports/sweep_statistics.json` and `reports/sweep_statistics.md`).
+
+### Fixed & Added
+- **Native ADK `after_model_callback` Lifecycle Logging & Lossless Reviewer Costing (`agents/logging_middleware.py`, `agents/gcp_task_*_agent.py`, `workflow/telemetry.py`, `workflow/runner.py`, `workflow/idea_generator.py`)**:
+  - Discovered in the `$10` sweep logs that `Reviewer` showed `calls: 1–2` with `$0.0000` cost because `_run_adk_reviewer_async()` returned a plain `dict` (`{"events": events}`) that `extract_detailed_usage()` did not unpack, and ADK has no built-in `EventLoopMetrics` like AWS Strands.
+  - Added `after_model_callback(callback_context, llm_response)` to `AdkToolGuardMiddleware` (`agents/logging_middleware.py`) to accumulate `llm_response.usage_metadata` per model turn (`input_tokens`, `output_tokens`, `thoughts_tokens`, `cache_read_tokens`, `cycles`), emit `"model_turn"` live events, and reset cleanly inside `reset_turn_counters()`.
+  - Wired `after_model_callback` onto all 4 `LlmAgent` factories (`Idea`, `Generator`, `Fixer`, `Reviewer`) and updated `extract_detailed_usage()` to prefer `model_usage` (falling back to `events` only when `cycles == 0` for zero double-counting). Verified live in the `$2` run (`reviewer`: `5,691` input, `2,038` output, `1,821` thoughts, `$0.0238`).
+- **Google Developer Knowledge MCP `403 Forbidden` Fix (`agents/mcp_tools.py`)**:
+  - Traced `search_documents` / `answer_query` calls to `https://developerknowledge.googleapis.com/mcp` returning `403 Forbidden` even after enabling `developerknowledge.googleapis.com` on `cyrus-testing-2023`.
+  - Updated `_resolve_google_docs_headers()` to include `"X-Goog-User-Project": ADK_CONFIG.project_id` alongside `Authorization: Bearer <token>` for ADC quota attribution; verified `search_documents` returns `200 OK` with official `docs.cloud.google.com` Markdown.
+- **Day-1 Terraform Bootstrap (`terraform/bootstrap/`, `README.md`)**:
+  - Added `terraform/bootstrap/` (`main.tf`, `variables.tf`, `outputs.tf`, `terraform.tfvars.example`) to enable Project A APIs (`aiplatform.googleapis.com`, `cloudbilling.googleapis.com`, `developerknowledge.googleapis.com`, `serviceusage.googleapis.com`, `cloudresourcemanager.googleapis.com`) with `disable_on_destroy = false`, optional Project B APIs, and optional additive `roles/editor` Cross-Project IAM binding.
+  - Applied cleanly to `cyrus-testing-2023` + `gcp-game-sandbox-2026` (`7 added` in `15s`).
+- **Idea JSON Parsing Hardening & Cloud NAT Policy (`workflow/idea_generator.py`, `agents/gcp_policy.py`)**:
+  - Hardened `_parse_concept_from_text()` to extract fenced ```` ```json ... ``` ```` blocks and parse via `json.JSONDecoder().raw_decode()` when models wrap `output_schema` JSON in prose.
+  - Added `"google_compute_router_nat"` to `SLOW_ADVANCED_ONLY_RESOURCE_TYPES` in `agents/gcp_policy.py`.
+  - Expanded offline unit tests to **64 passing tests** (`pytest -v`).
+
+---
+
+## [2026-12-26] — Initial GCP Port (ADK + Vertex AI + Terraform), Live Cloud Billing Pricing & Single-Project Reuse Hardening
+
+### Architecture Ported (`aws-game-rule-builder` → `gcp-game-rule-builder`)
+- **Agent Framework (`google-adk[mcp]`)**: Replaced `strands-agents` with Google ADK `LlmAgent`, `Runner`, and fresh `InMemorySessionService` sessions per invocation (zero cross-task conversation growth), `write_file`-only authoring, `McpToolset` (`StdioConnectionParams` for Filesystem MCP & Terraform MCP; `StreamableHTTPConnectionParams` for Google Developer Knowledge MCP), and `AdkToolGuardMiddleware` (`before_tool_callback` / `after_tool_callback` for tool budgets, pre-write research caps, identical-call guards, and doc payload offloading).
+- **Vertex AI GCP Only (No AI Studio)**: Configured `GOOGLE_GENAI_USE_VERTEXAI=TRUE`, `GOOGLE_CLOUD_LOCATION=global`, and ADC/SA auth across per-role models (`gemini-3.8-flash` for `Idea`, `gemini-4-hydrogen` for `Generator`/`Fixer`/`Reviewer` after verifying `gemini-4-carbon`/`gemini-4-neon` returned billing-region `403` on `cyrus-testing-2023`).
+- **Cross-Project IAM + `/tmp` Terraform Lifecycle (`agents/config.py`, `workflow/tf_lifecycle.py`, `gcp-game-rule-sample/conftest.py`, `helper/gcp_tf_helper.py`)**: Replaced SA JSON key files with Cross-Project IAM + ADC / optional `GCP_TARGET_IMPERSONATE_SA` impersonation, `GCP_GAME_SESSION_JSON` runtime injection, `/tmp`-only Terraform state with `TF_PLUGIN_CACHE_DIR`, `update_setup` state reuse, and `wrong_seed` isolation for `wrong_answer.tf`.
+
+### Live-Run Discoveries & Fixes
+- **Fail-Fast Live Google Cloud Billing Catalog Pricing (`workflow/telemetry.py`, `workflow/runner.py`)**: Wired `google.cloud.billing_v1.CloudCatalogClient().list_skus(parent="services/C7E2-9256-1C43")` (`strict=True`, zero silent fallback), matching exact `global` vs. `regional` text SKUs while excluding `Storage` / `Batch` / `Flex` / `Offpeak` / `Priority` / `Cyber` / `CodeMender` SKUs and exempting `Large Text Embedding Model - Predictions` (`gemini-embedding-001`) from location filtering.
+- **Per-Task `google_project_service` in `setup.tf` (`agents/gcp_policy.py`, `skills/gcp-game-tf/SKILL.md`, `workflow/preflight.py`)**: Allowed `google_project_service` in `setup.tf` (including `create` tasks) with mandatory `disable_on_destroy = false` and `disable_dependent_services = false` so generated tasks auto-enable required GCP APIs on any fresh student project without disabling APIs on a reused project during `terraform destroy`.
+- **Global `ABANDON`/`RETAIN` & `prevent_destroy` Ban (`agents/gcp_policy.py`, `workflow/preflight.py`)**: After `006_firestore_ttl_create` leaked a `(default)` Firestore database via `deletion_policy = "ABANDON"` and caused a `409 Database already exists` failure on retry, banned `deletion_policy = "ABANDON"` / `"RETAIN"` and `lifecycle { prevent_destroy = true }` across all Terraform resources, required randomized named Firestore databases (`deletion_policy = "DELETE"`), and extended `sweep_orphaned_game_resources()` to clean up orphaned `gcp-game-*` VPCs, Service Accounts, and Firestore databases.
+- **ADK & Python-HCL2 Fixes**:
+  - Wrapped `LlmAgent(instruction=...)` in a callable (`lambda _ctx: ...`) so ADK does not treat Jinja2 `{{var}}` examples in system prompts as session-state template variables.
+  - Used `object.__setattr__` for `tool_guard` / `skills_bundle` on Pydantic v2 `LlmAgent` instances (`extra="forbid"`).
+  - Stripped surrounding quotes returned by `python-hcl2>=8.x` in `agents/gcp_policy.py`.
+  - Fixed `ServiceUsageClient.batch_get_services(request=...)` in `workflow/preflight.py`.
+  - Routed `VertexEmbedder` (`gemini-embedding-001`) to regional `us-central1` when `GOOGLE_CLOUD_LOCATION=global`, and recalibrated `cosine_threshold` from `0.70` (AWS Titan V2) to `0.85` (`agents/task_dedup.py`, `workflow/idea_generator.py`) after `0.70` rejected distinct GCP services (`0.70–0.78`).
+- **`$10` Live Sweep (`task-532` + `task-578`)**: Generated and live-verified **19 passing tasks** (`0` failed tasks, `82.2%` Generator cache hit rate, `$8.80` total spend across both runs).

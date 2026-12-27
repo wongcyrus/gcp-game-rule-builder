@@ -1,0 +1,4 @@
+project_a_id = "your-ai-project-id"
+project_b_id = "your-sandbox-project-id"
+# Optional: grant additive roles/editor on Project B to a grader service account or user
+# grader_member = "serviceAccount:gcp-game-grader@your-ai-project-id.iam.gserviceaccount.com"

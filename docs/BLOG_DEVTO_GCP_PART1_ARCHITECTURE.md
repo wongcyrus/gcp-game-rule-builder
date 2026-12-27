@@ -1,0 +1,145 @@
+---
+title: "Part 1: Why We Built a 4-Loop GCP Learning Exercise Generator (Architecture, Sessions & 5-Phase Lifecycle)"
+published: false
+description: "Why autonomous cloud lab generation needs 4-loop progressive gating, a 4-repo security boundary, fresh ADK sessions, Cross-Project IAM + ADC, and a 5-phase stateful grader lifecycle."
+tags: gcp, googleadk, terraform, aiagents
+series: "Building an Autonomous GCP Learning Exercise Generator with Google ADK"
+cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/cover_gde.jpg
+---
+
+{% youtube n1mRNGnTh4w %}
+
+> **Series Overview**:
+> - **Part 1 (this post)**: Architecture, why every design choice exists, fresh ADK session isolation, and the 5-phase stateful grader lifecycle.
+> - **Part 2**: Inside Google ADK — `BaseAgent` multi-agent graph streaming, `after_model_callback` FinOps, MCP offloading, and our engineering bug-fix chronicle.
+> - **Part 3**: One complete `$0.26` cycle end-to-end — real prompts, all 16 generated output files (`164_uptime_check_create`), and `19/19` live benchmarks.
+
+---
+
+## The Problem: Why Manual GCP Lab Authoring Doesn't Scale
+
+In the past, creating hands-on Google Cloud learning exercises was a completely **manual** process:
+- **GCP evolves faster than static lab repos**: New services, updated Terraform `hashicorp/google` resource schemas, changing API enablement dependencies, and Google Cloud Console changes quickly make hand-written labs stale.
+- **Every single exercise requires 16 coordinated artifacts**: A creator has to write a spoiler-free challenge brief, a Console walkthrough, `setup.tf`, a calibration `answer.tf`, a broken `wrong_answer.tf` fixture, live `google-cloud-*` SDK assertions, and idempotent cleanup—then manually deploy, test, and tear down against a real GCP project.
+
+By combining **Google ADK** multi-agent orchestration with **Google Developer Knowledge MCP** (`https://developerknowledge.googleapis.com/mcp`) and **HashiCorp Terraform MCP**, **`gcp-game-rule-builder`** applies **Loop Engineering** to automate that entire lifecycle while grounding every exercise against the latest official GCP docs and live cloud verification.
+
+---
+
+## What Is Loop Engineering & How Does It Help?
+
+**Loop Engineering** shifts the developer's role from *Prompt Author* (manually steering an LLM turn-by-turn) to *System Principal* (defining goals, verification rubrics, and hard stopping boundaries while autonomous control loops drive execution and self-calibration).
+
+Instead of trusting a single LLM pass, **4-Loop Engineering** stacks progressive governance and calibration around the model:
+
+1. **Loop 1 — Idea & Novelty Loop (`GcpTaskIdeaAgent` + `task_dedup.py`)**: Proposes a structured `GcpTaskConcept` and gates novelty with exact matching, Jaccard overlap (`< 0.65`), and `gemini-embedding-001` cosine similarity (`< 0.85`).
+2. **Loop 2 — Inner Authoring & `$0` Local Check Loop (`GcpTaskGeneratorAgent`)**: Researches live GCP docs/schemas via MCP under strict `AdkToolGuardMiddleware` budgets (`max_pre_write_research_calls=18`, `max_tool_calls=75`) and runs `$0` local validation (`validate_tf_local`, `validate_task_local`) before exiting.
+3. **Loop 3 — Independent Rubric / Judge Loop (`gcp_task_validator.py` + `TaskFairnessReviewerAgent`)**: Enforces structural separation of powers—a read-only, isolated reviewer (`tools=[]`, `include_contents="none"`, `output_schema=TaskFairnessReview`) audits `challenge.md`, `instruction.md`, Terraform, and `test_05_check.py` before spending any cloud time.
+4. **Loop 4 — Live Self-Calibration & Learning Loop (3-Mode `pytest` + `GcpTaskFixerAgent` + `TaskLessonsMemory`)**: Calibrates the grader against **known-good (`full_answer`)** and **known-bad (`skip_answer`, `wrong_answer`)** fixtures on a live GCP sandbox, feeds exact failures + `setup` Terraform outputs into `GcpTaskFixerAgent`, and distills recurring pitfalls into `task_lessons.json`—lifting our zero-shot pass rate from **52.6% to 80.0%**.
+
+### How the Loops Improve `answer.tf` & Grader Quality
+- **Intra-Task Self-Correction (Loops 2 → 3 → 4)**:
+  1. `validate_tf_local` catches invalid `hashicorp/google` arguments and single-project policy violations *before* Generator exits, forcing an immediate fix while MCP docs are still in context.
+  2. `TaskFairnessReviewerAgent` catches alignment gaps between `challenge.md`, `instruction.md`, `answer.tf`, and `test_05_check.py` (for example, `answer.tf` setting an undocumented attribute or `instruction.md` leaking CLI/Terraform spoilers).
+  3. 3-mode live `pytest` tests `answer.tf` against **real GCP** (`full_answer` must pass, `skip_answer` must fail, `wrong_answer` must fail). Any failure feeds exact `pytest` logs, `setup` Terraform outputs, and `classify_failure_stage()` diagnostics into `GcpTaskFixerAgent`.
+- **Cross-Task Learning (`TaskLessonsMemory`)**: Recurring GCP pitfalls discovered during Fixer loops (e.g., `disable_on_destroy = false` on APIs, `deletion_policy = "DELETE"` on named Firestore DBs, `retry_on_gcp_propagation` for eventual consistency) are persisted in `task_lessons.json` and injected into future Generator runs—pushing zero-shot accuracy from **52.6% → 80.0%**.
+
+### How Memory Prevents Duplicate Questions (`TaskIdeasMemory` + `task_dedup.py`)
+1. **Persistent Cross-Repo Memory (`task_ideas_memory.json`)**: `TaskIdeasMemory` stores `generated_ideas`, permanent `failed_ideas`, and `all_used_task_ids()` across both `tests_root` and `extra_memory_roots` (preventing ID/concept collisions between public sample tasks and private assignment packs).
+2. **Pre-Generation Steering (`CURRICULUM_SERVICES`)**: `generate_task_idea()` feeds existing/failed concepts, underrepresented `CURRICULUM_SERVICES` (16 GCP domains from `storage` and `pubsub` to `workflows`), `deprioritize_services` (`recent_run_services`), and archetype balance (`create` / `modify` / `debug`) into `GcpTaskIdeaAgent`.
+3. **3-Gate Novelty Check**: Every proposed `GcpTaskConcept` must pass:
+   - Exact normalized title & `task_id` uniqueness
+   - Lexical **Jaccard token overlap** (`< 0.65`)
+   - **Vertex AI `gemini-embedding-001` cosine similarity** (`< 0.85` at `us-central1`, calibrated so distinct features on the same GCP service at `0.70–0.78` pass while near-duplicates are rejected)
+4. **Terraform HCL Fingerprinting (`extract_tf_fingerprint`)**: On pass, `TaskIdeasMemory.record_success()` extracts the actual `google_*` resource types from `answer.tf` / `setup.tf` so curriculum tracking reflects real provisioned GCP resources.
+
+---
+
+## 1. Why This Design? (5 Core Architectural Decisions)
+
+Building **`gcp-game-rule-builder`** to autonomously invent, author, review, and live-verify hands-on **GCP learning exercises** required solving five specific failure modes:
+
+1. **Why 4-Loop Engineering instead of single-shot generation?**
+   Single-shot LLM generation fails silently: models hallucinate Terraform fields, write `challenge.md` briefs that contradict `test_05_check.py`, or write graders that pass even when the student did nothing. Splitting the workflow into 4 progressive loops catches errors at the cheapest possible gate:
+   - **Loop 1**: Semantic novelty & policy pre-check (`$0.036`)
+   - **Loop 2**: Authoring + `$0` local AST/HCL2 validation
+   - **Loop 3**: `$0` static gate + isolated Fairness Review (`$0.017`)
+   - **Loop 4**: 3-mode live verification where `full_answer` must **PASS**, `skip_answer` must **FAIL**, and `wrong_answer` must **FAIL**
+2. **Why a 4-Repository Security Boundary?**
+   `gcp-game-rule-builder` (generator), `gcp-game-rule-sample` (public runtime + sample tasks), `gcp-game-rule-private` (live private assignment packs + `answer.tf`), and the **GCP Stateful Grader Runtime** are strictly separated so students can never read `answer.tf` solutions from the builder repo.
+3. **Why Cross-Project IAM + ADC (Zero SA JSON Keys) & `/tmp` State?**
+   In production, the grader runs inside **Cloud Run (`--concurrency=1`) + Cloud Workflows** against external student GCP projects. Using ADC / Cross-Project IAM avoids distributing long-lived Service Account JSON keys, isolating Terraform state in `/tmp` prevents container disk contention, and orchestrating `setup -> ready -> answer -> check -> cleanup` in Cloud Workflows guarantees `test_06_cleanup.py` executes even when `test_05_check.py` fails.
+4. **Why Fresh ADK Sessions (`InMemorySessionService`) + `session.json` Dual Entropy?**
+   - **Fresh ADK Session per Invocation**: Reusing one long-running chat across tasks causes unbounded token growth (re-paying for old Terraform files and MCP docs on every turn) and cross-task hallucination bleed. Every `Idea` / `Generator` / `Reviewer` / `Fixer` invocation starts a clean `InMemorySessionService` session, while cross-run learnings are distilled into `TaskLessonsMemory` (`task_lessons.json`).
+   - **Runtime `session.json` (`StrictUndefined` + Lowercase Dual Entropy)**: Student lab instances inject randomized resource names (`{{random_name()}}` + `{{random_number(100,999)}}`) at runtime via `GCP_GAME_SESSION_JSON` into `challenge.md`, `instruction.md`, and `test_05_check.py` so **students cannot easily copy-and-paste static commands or another student's solution**, concurrent runs never collide on GCP global names, and Jinja2 `StrictUndefined` catches template variable typos immediately.
+5. **Why the 5-Phase Stateful Grader Lifecycle (`setup -> ready -> answer -> check -> cleanup`)?**
+   - `test_01_setup.py`: Provisions baseline prerequisites and enables per-task GCP APIs (`google_project_service`, `disable_on_destroy = false`) before the student begins.
+   - `test_02_ready.py`: Confirms baseline state is healthy before handing the lab to the student.
+   - `test_03_answer.py`: Executed only during generator calibration (`full_answer`, `wrong_answer`, or skipped in `skip_answer` / real student grading) so the exact same `test_05_check.py` grades both calibration runs and real students.
+   - `test_05_check.py`: Verifies actual cloud state via GCP SDKs (`retry_on_gcp_propagation`) rather than trusting local Terraform state.
+   - `test_06_cleanup.py`: Runs unconditionally (via Cloud Workflows) using 3-stage Terraform-first teardown + idempotent SDK sweep to protect tight GCP quotas (`5` VPCs, `100` SAs, Firestore DBs).
+
+---
+
+## 2. Architecture Diagram: 4-Loop Pipeline & ADK `BaseAgent` Graph
+
+In `adk_app/gcp_rule_builder/agent.py`, `GcpRuleBuilderWorkflowAgent` subclasses `google.adk.agents.BaseAgent` and declares four `LlmAgent` sub-agents (`GcpTaskIdeaAgent`, `GcpTaskGeneratorAgent`, `TaskFairnessReviewerAgent`, `GcpTaskFixerAgent`) so **ADK Web UI** renders live agent-to-agent graph transitions and streams `EventActions(state_delta=...)` per role:
+
+![GcpRuleBuilderWorkflowAgent — 4-Loop Google ADK Architecture](https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/arch_4loop_adk.jpg)
+
+---
+
+## 3. Key Runtime Source Code (`conftest.py`: Zero-Key Auth & Randomized Session)
+
+From `gcp-game-rule-sample/conftest.py` — how each student lab resolves Cross-Project IAM / ADC (or optional SA impersonation) with **zero Service Account JSON key files**, and generates per-student randomized resource names:
+
+```python
+def _resolve_credentials() -> tuple[Any, str | None]:
+    """Resolve GCP credentials via OAuth token or ADC (+ optional SA impersonation).
+
+    Never reads Service Account JSON key files.
+    """
+    impersonate_sa = (
+        os.getenv("GCP_TARGET_IMPERSONATE_SA", "").strip()
+        or os.getenv("GOOGLE_IMPERSONATE_SERVICE_ACCOUNT", "").strip()
+        or None
+    )
+    oauth_token = os.getenv("GOOGLE_OAUTH_ACCESS_TOKEN", "").strip()
+
+    if oauth_token:
+        from google.oauth2.credentials import Credentials as OAuthCredentials
+        creds: Any = OAuthCredentials(token=oauth_token)
+    else:
+        import google.auth
+        creds, _ = google.auth.default(
+            scopes=["https://www.googleapis.com/auth/cloud-platform"]
+        )
+
+    if impersonate_sa:
+        from google.auth import impersonated_credentials
+        creds = impersonated_credentials.Credentials(
+            source_credentials=creds,
+            target_principal=impersonate_sa,
+            target_scopes=["https://www.googleapis.com/auth/cloud-platform"],
+        )
+    return creds, impersonate_sa
+
+
+def _make_random_helpers(seed: str) -> tuple[Any, Any]:
+    rng = random.Random(seed)
+
+    def random_name() -> str:
+        raw = _generate_name(style="hyphen", seed=rng.randint(0, 2**31 - 1))
+        cleaned = re.sub(r"[^a-z0-9-]", "-", raw.lower()).strip("-")
+        return cleaned or "gcp-item"
+
+    def random_number(low: int = 100, high: int = 999) -> int:
+        return rng.randint(int(low), int(high))
+```
+
+---
+
+## Up Next in Part 2
+In **Part 2**, we open the hood on Google ADK: how `AdkToolGuardMiddleware` implements `before_tool_callback`, `after_tool_callback`, and `after_model_callback`, plus the real bugs we hit (`{{var}}` collisions, silent `$0.0000` Reviewer costs, `006_firestore_ttl_create` `ABANDON` leaks, and Developer Knowledge MCP `403`s).
+
+#gde #GoogleDeveloperExperts
