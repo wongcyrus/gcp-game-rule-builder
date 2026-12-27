@@ -139,7 +139,10 @@ def _make_random_helpers(seed: str) -> tuple[Any, Any]:
 
 ---
 
-## Up Next in Part 2
+## Repositories & Up Next in Part 2
+- **Generator Repo**: [`wongcyrus/gcp-game-rule-builder`](https://github.com/wongcyrus/gcp-game-rule-builder)
+- **Public Sample Runtime**: [`wongcyrus/gcp-game-rule-sample`](https://github.com/wongcyrus/gcp-game-rule-sample)
+
 In **Part 2**, we open the hood on Google ADK: how `AdkToolGuardMiddleware` implements `before_tool_callback`, `after_tool_callback`, and `after_model_callback`, plus the real bugs we hit (`{{var}}` collisions, silent `$0.0000` Reviewer costs, `006_firestore_ttl_create` `ABANDON` leaks, and Developer Knowledge MCP `403`s).
 
 #gde #GoogleDeveloperExperts

@@ -216,4 +216,11 @@ tests/sample/101_pubsub_schema_create/test_06_cleanup.py::test_cleanup PASSED
    - **Zero-shot pass rate** jumped from **52.6% → 80.0%** (`+27.4 pp`).
    - **Average cost per passing task** dropped from **$0.3994 → $0.3681/task** (even with Reviewer's `$0.0305/task` now accurately billed).
 
+---
+
+## Try It Yourself (Repositories)
+- **Generator & ADK Agents**: [`wongcyrus/gcp-game-rule-builder`](https://github.com/wongcyrus/gcp-game-rule-builder)
+- **Sample Grader Runtime & Tasks**: [`wongcyrus/gcp-game-rule-sample`](https://github.com/wongcyrus/gcp-game-rule-sample)
+- **Live ADK Web UI Demo**: [YouTube (`n1mRNGnTh4w`)](https://youtu.be/n1mRNGnTh4w)
+
 #gde #GoogleDeveloperExperts

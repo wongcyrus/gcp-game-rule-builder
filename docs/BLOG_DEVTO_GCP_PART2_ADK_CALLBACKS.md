@@ -129,7 +129,10 @@ Paired with `after_tool_callback` payload offloading (`_DOC_OFFLOAD_TOOLS`), age
 
 ---
 
-## Up Next in Part 3
+## Repositories & Up Next in Part 3
+- **Generator Repo**: [`wongcyrus/gcp-game-rule-builder`](https://github.com/wongcyrus/gcp-game-rule-builder)
+- **Public Sample Runtime**: [`wongcyrus/gcp-game-rule-sample`](https://github.com/wongcyrus/gcp-game-rule-sample)
+
 In **Part 3**, we walk through one complete `$0.258780` cycle (`164_uptime_check_create`) with the real prompts, all 16 output files, 3-mode `pytest` transcripts, and our `19/19` + `80.0%` zero-shot benchmarks.
 
 #gde #GoogleDeveloperExperts
