@@ -1,16 +1,18 @@
 ---
-title: "Part 3: One Complete $0.26 Cycle End-to-End — Real Prompts, 16 Output Artifacts & 19/19 Live Benchmarks"
+title: "Part 5: One Complete $0.26 Cycle End-to-End — Real Prompts, 16 Output Artifacts & Live Benchmarks"
 published: false
 description: "Complete trace of task 164_uptime_check_create ($0.258780, zero Fixer retries): system prompts, all 16 generated files, 3-mode pytest outputs, and $10 vs $2 benchmark results."
 tags: gcp, terraform, testing, aiagents
-series: "Building an Autonomous GCP Learning Exercise Generator with Google ADK"
+series: "GCP Pocket Monster RPG & Autonomous Google ADK Lab Generator"
 cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/cover_part3_gde.jpg
 ---
 
 > **Series Overview**:
-> - **Part 1**: Architecture, why every design choice exists, fresh ADK session isolation, and the 5-phase stateful grader lifecycle.
-> - **Part 2**: Inside Google ADK — `BaseAgent` multi-agent graph streaming, `after_model_callback` FinOps, MCP offloading, and our engineering bug-fix chronicle.
-> - **Part 3 (this post)**: One complete `$0.26` cycle end-to-end — real prompts, all 16 generated output files (`164_uptime_check_create`), and `19/19` live benchmarks.
+> - **Part 1**: *Learn Google Cloud by Playing a Pocket Monster RPG* — the gamified learning experience, 6 GCP regions, 36 interactive service pylons, 4-trial capture battles, on-device Gemma 4 AI Tutor, and classroom Exam Mode.
+> - **Part 2**: *Inside GCP Pocket Monster RPG* — durable Cloud Workflows grading, hardened Firebase Hosting/Identity Platform, isolated random-suffixed Terraform projects, and zero-key Cross-Project IAM.
+> - **Part 3**: *Why We Built a 4-Loop GCP Learning Exercise Generator* — how tasks are autonomously created with Google ADK, fresh session isolation, and the 5-phase stateful grader lifecycle.
+> - **Part 4**: *Inside Google ADK* — `BaseAgent` multi-agent graph streaming, native `SkillToolset` (`21` skills), `after_model_callback` FinOps, and Lean MCP (zero Terraform Docker).
+> - **Part 5 (this post)**: *One Complete `$0.26` Cycle End-to-End* — real prompts, all 16 output artifacts, and live `SkillToolset` benchmarks.
 
 ---
 
@@ -136,7 +138,7 @@ for cfg in client.list_uptime_check_configs(request={"parent": parent}):
 }
 ```
 
-**3-Mode Live `pytest` on `gcp-game-sandbox-2026`**:
+**3-Mode Live `pytest` on Target Sandbox (`<SANDBOX_PROJECT_ID>`)**:
 1. **`full_answer`**: `5 passed in 40.66s`
 2. **`skip_answer`** (`SKIP_ANSWER_TESTS=True`): `1 failed, 3 passed, 1 skipped in 93.32s` (`Expected exactly 1 uptime check..., found 0`)
 3. **`wrong_answer`** (`ANSWER_TEMPLATE_FILE=wrong_answer.tf`): `1 failed, 4 passed in 111.73s` (`Expected polling period of 60 seconds (1 minute), got 300.0s`)
@@ -215,6 +217,14 @@ tests/sample/101_pubsub_schema_create/test_06_cleanup.py::test_cleanup PASSED
    - **5 / 5 tasks passed** (`100%`).
    - **Zero-shot pass rate** jumped from **52.6% → 80.0%** (`+27.4 pp`).
    - **Average cost per passing task** dropped from **$0.3994 → $0.3681/task** (even with Reviewer's `$0.0305/task` now accurately billed).
+3. **ADK `SkillToolset` + Zero-Terraform-MCP Live Validation Runs**:
+   - **`182_gcs_cors_modify`** (`$0.313 USD`, `6` calls): Live ADK `load_skill('google-cloud-storage-basics')` + `load_skill('gcp-game-tf')`, passing full live `pytest` JUnit verification.
+   - **`185_workflows_parallel_modify`** (`$0.306 USD`, `0` Terraform MCP / Docker calls): Passed full live `pytest` JUnit verification inside a capped `$1.00` budget run (where Iteration 2 cleanly stopped & rolled back at the budget cap).
+
+### End-to-End Economics for a 100-Student Course
+Combining the **offline curriculum generator** (Parts 3–5) with the **serverless game runtime** (Parts 1–2):
+- **Build 50 live-verified GCP tasks once:** `~$13–$16` one-time (`~$0.26–$0.31/task`, or `~$0.13–$0.16` per student).
+- **Run 100 active students (`2,000` live lab runs/month) with on-device Gemma 4 AI Tutor:** `~$15.15/month` with GCP free tier (`~$21.30/month` pure pay-as-you-go), or **`~$0.15–$0.21` per student/month** (full breakdown in Part 2 & `gcp-pocket-rpg/docs/RUNNING_COST_100_STUDENTS.md`).
 
 ---
 

@@ -7,8 +7,8 @@ This dossier captures the exact inputs, prompts, tool calls, outputs, verificati
 ## 1. Cycle Telemetry Summary (`usage_trace.json` + `metadata.json`)
 
 - **Run ID**: `20261227T024241Z-f84df0df`
-- **Project A (Vertex AI Generator)**: `cyrus-testing-2023` (`global`, embedding `us-central1`)
-- **Project B (Target Sandbox via Cross-Project IAM)**: `gcp-game-sandbox-2026` (`us-central1`)
+- **Project A (Vertex AI Generator)**: `<AI_PROJECT_ID>` (`global`, embedding `us-central1`)
+- **Project B (Target Sandbox via Cross-Project IAM)**: `<SANDBOX_PROJECT_ID>` (`us-central1`)
 - **Total Spend**: **`$0.25878`** (`317,304` total tokens, `236,020` cache-read tokens, `13` cycles, `0` Fixer retries)
 
 | Loop / Role | Model | Calls | Input (Uncached) | Cache Read | Output (+Thoughts) | Estimated USD |
@@ -49,7 +49,7 @@ This dossier captures the exact inputs, prompts, tool calls, outputs, verificati
 
 ### System Prompt (`agents/gcp_task_generator_agent.py` — `get_generator_instructions()`)
 - Enforces **full `write_file` only** (never `edit_file`), a **pre-write research cap** (`max_pre_write_research_calls=18`, `max_tool_calls=75`), and `@tool validate_tf_local` + `@tool validate_task_local` before finishing.
-- Attaches `AdkToolGuardMiddleware` (`before_tool_callback` / `after_tool_callback` / `after_model_callback`), Filesystem MCP, Google Developer Knowledge MCP, and repo `AgentSkills` (`gcp-game-tf`, `gcp-game-vpc`).
+- Attaches `AdkToolGuardMiddleware` (`before_tool_callback` / `after_tool_callback` / `after_model_callback`), Lean MCP (`Filesystem MCP` + `Google Developer Knowledge MCP`), and native ADK `SkillToolset` (`21` skills including `gcp-game-tf`, `gcp-game-vpc`, `google-cicd-terraform`, `terraform-style-guide`).
 - Injects `TaskLessonsMemory` (`task_lessons.json`, 10 pinned baseline rules + distilled cross-run pitfalls).
 
 ### Generated Artifacts (`tests/sample/164_uptime_check_create/`)
@@ -158,7 +158,7 @@ Calls `destroy_task_infra(json_input)` first, then idempotently deletes any stud
 
 ---
 
-## 5. Loop 4 — 3-Mode Live Verification on `gcp-game-sandbox-2026`
+## 5. Loop 4 — 3-Mode Live Verification on `<SANDBOX_PROJECT_ID>`
 
 1. **`full_answer` (`pytest_attempt1.txt`)**:
    `test_01_setup` PASSED → `test_02_ready` PASSED → `test_03_answer` PASSED → `test_05_check` PASSED → `test_06_cleanup` PASSED (**`5 passed in 40.66s`**).
@@ -167,3 +167,10 @@ Calls `destroy_task_infra(json_input)` first, then idempotently deletes any stud
 3. **`wrong_answer` (`ANSWER_TEMPLATE_FILE=wrong_answer.tf`, `wrong_answer_attempt1.txt`)**:
    `test_01_setup` PASSED → `test_02_ready` PASSED → `test_03_answer` PASSED → `test_05_check` FAILED (`Expected polling period of 60 seconds (1 minute), got 300.0s`) → `test_06_cleanup` PASSED (**`1 failed, 4 passed in 111.73s`**).
 4. **Gate 1 `metadata.json`**: Written with `live_pytest_junit` provenance and validated (`0` Fixer retries).
+
+---
+
+## 6. ADK `SkillToolset` + Zero-Terraform-MCP Live Validation Runs
+
+- **`182_gcs_cors_modify` (`$0.313 USD`, `6` calls)**: Invoked live ADK `load_skill('google-cloud-storage-basics')` and `load_skill('gcp-game-tf')` via `SkillToolset` (`SkillDiscoveryMode.LAZY`) and passed full 3-mode live `pytest` JUnit verification.
+- **`185_workflows_parallel_modify` (`$0.306 USD`, `0` Terraform MCP / Docker calls)**: Passed full 3-mode live `pytest` JUnit verification inside a capped `$1.00` budget run (with Iteration 2 cleanly stopping and rolling back at the budget cap).

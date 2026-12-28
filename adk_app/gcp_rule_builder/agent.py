@@ -16,7 +16,7 @@ from google.adk.agents import BaseAgent
 from google.adk.events import Event, EventActions
 from google.genai import types
 
-from agents.config import ADK_CONFIG, ENABLE_GOOGLE_DOCS_MCP, ENABLE_TERRAFORM_MCP
+from agents.config import ADK_CONFIG, ENABLE_GOOGLE_DOCS_MCP
 from agents.gcp_task_fixer_agent import create_fixer_agent
 from agents.gcp_task_generator_agent import create_generator_agent
 from agents.gcp_task_idea_agent import create_idea_agent
@@ -232,7 +232,6 @@ class GcpRuleBuilderWorkflowAgent(BaseAgent):
 
 _builder_toolsets = create_builder_toolsets(
     enable_google_docs=ENABLE_GOOGLE_DOCS_MCP,
-    enable_terraform=ENABLE_TERRAFORM_MCP,
 )
 
 root_agent = GcpRuleBuilderWorkflowAgent(

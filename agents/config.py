@@ -336,11 +336,6 @@ ENABLE_GOOGLE_DOCS_MCP = _optional_env("ENABLE_GOOGLE_DOCS_MCP", "true").lower()
     "true",
     "yes",
 }
-ENABLE_TERRAFORM_MCP = _optional_env("ENABLE_TERRAFORM_MCP", "true").lower() in {
-    "1",
-    "true",
-    "yes",
-}
 ENABLE_FAIRNESS_REVIEW = _optional_env("ENABLE_FAIRNESS_REVIEW", "true").lower() in {
     "1",
     "true",

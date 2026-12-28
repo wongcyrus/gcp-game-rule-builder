@@ -1,6 +1,19 @@
 # Changelog — `gcp-game-rule-builder`
 
-All notable architecture decisions, live-run discoveries, bug fixes, and benchmarks for porting `aws-game-rule-builder` to Google Cloud (**Google ADK + Vertex AI Gemini + Terraform + Google MCP**) are documented here.
+All notable architecture decisions, live-run discoveries, bug fixes, and benchmarks for porting `aws-game-rule-builder` to Google Cloud (**Google ADK + Vertex AI Gemini + Terraform + Native ADK `SkillToolset` + Lean MCP**) are documented here.
+
+---
+
+## [2026-12-28] — Native ADK `SkillToolset`, Official `google/skills` + `terraform-style-guide`, & Lean MCP (Zero Terraform MCP)
+
+### Added & Changed
+- **Native Google ADK `SkillToolset` (`google-adk 2.17.1`, `agents/skill_loader.py`)**: Replaced custom skill function tools with native `SkillToolset(skills=..., discovery_mode=SkillDiscoveryMode.LAZY, tool_filter=["list_skills", "load_skill", "load_skill_resource"])` (explicitly excluding `run_skill_script`), tag-based dynamic skill routing (`select_skills_for_tags`), and `gcp-game-tf` Console-only / single-file precedence.
+- **Official Skills Sync (`scripts/sync_google_skills.py`)**: Added stdlib syncer fetching `18` curated official Google Cloud skills (`github.com/google/skills`) + official HashiCorp `terraform-style-guide` (`github.com/hashicorp/agent-skills`) into gitignored `.gcp-skills/` (`21` total skills with `gcp-game-tf` & `gcp-game-vpc`), validating every synced directory with `load_skill_from_dir()`.
+- **Removed HashiCorp Terraform MCP (`agents/mcp_tools.py`, `agents/config.py`, `agents/logging_middleware.py`)**: Removed `ENABLE_TERRAFORM_MCP`, `TERRAFORM_MCP_COMMAND`, `create_terraform_mcp_toolset`, and `resolveProviderDocID` / `getProviderDocs` / `search_modules` / `get_module_details`; Lean MCP now runs `Filesystem MCP` + `Google Developer Knowledge MCP` with zero Docker dependency.
+- **Defense-in-Depth Middleware (`agents/logging_middleware.py`)**: Explicitly blocks `run_skill_script` in `before_tool_callback`.
+- **Unit Tests & Live Verification (`71` unit tests)**:
+  - `182_gcs_cors_modify`: `$0.313 USD`, `6` calls, live ADK `load_skill('google-cloud-storage-basics')` + `load_skill('gcp-game-tf')`, full live `pytest` JUnit pass.
+  - `185_workflows_parallel_modify`: `$0.306 USD`, `0` Terraform MCP / Docker calls, full live `pytest` JUnit pass inside a capped `$1.00` budget run.
 
 ---
 
@@ -17,7 +30,7 @@ All notable architecture decisions, live-run discoveries, bug fixes, and benchma
 ### Live Benchmark: `$10` Sweep (19 Tasks) vs. `$2` Trace Run (5 Tasks)
 - **Zero-shot pass rate (`0` Fixer retries)**: Improved from **`52.6%` (`10/19`)** → **`80.0%` (`4/5`)** (`+27.4 pp`).
 - **Average cost per passing task**: Dropped from **`$0.3994/task`** (with Reviewer unbilled) → **`$0.3681/task`** (including `$0.0305/task` for the newly billed Reviewer; `$0.3376/task` excluding Reviewer, **`-15.5%`**).
-- **Independent 19-Task 2-Mode Verification (`scripts/run_task_sweep.py`)**: All **19 / 19** generated tasks (`101`–`155`) passed both `with_answer` (`full_answer`) and `skip_answer` (`SKIP_ANSWER_TESTS=True`) live on `gcp-game-sandbox-2026` (**100% pass rate** in `3,643.2s`, saved to `reports/sweep_statistics.json` and `reports/sweep_statistics.md`).
+- **Independent 19-Task 2-Mode Verification (`scripts/run_task_sweep.py`)**: All **19 / 19** generated tasks (`101`–`155`) passed both `with_answer` (`full_answer`) and `skip_answer` (`SKIP_ANSWER_TESTS=True`) live on Project B (`<SANDBOX_PROJECT_ID>`) (**100% pass rate** in `3,643.2s`, saved to `reports/sweep_statistics.json` and `reports/sweep_statistics.md`).
 
 ### Fixed & Added
 - **Native ADK `after_model_callback` Lifecycle Logging & Lossless Reviewer Costing (`agents/logging_middleware.py`, `agents/gcp_task_*_agent.py`, `workflow/telemetry.py`, `workflow/runner.py`, `workflow/idea_generator.py`)**:
@@ -25,11 +38,11 @@ All notable architecture decisions, live-run discoveries, bug fixes, and benchma
   - Added `after_model_callback(callback_context, llm_response)` to `AdkToolGuardMiddleware` (`agents/logging_middleware.py`) to accumulate `llm_response.usage_metadata` per model turn (`input_tokens`, `output_tokens`, `thoughts_tokens`, `cache_read_tokens`, `cycles`), emit `"model_turn"` live events, and reset cleanly inside `reset_turn_counters()`.
   - Wired `after_model_callback` onto all 4 `LlmAgent` factories (`Idea`, `Generator`, `Fixer`, `Reviewer`) and updated `extract_detailed_usage()` to prefer `model_usage` (falling back to `events` only when `cycles == 0` for zero double-counting). Verified live in the `$2` run (`reviewer`: `5,691` input, `2,038` output, `1,821` thoughts, `$0.0238`).
 - **Google Developer Knowledge MCP `403 Forbidden` Fix (`agents/mcp_tools.py`)**:
-  - Traced `search_documents` / `answer_query` calls to `https://developerknowledge.googleapis.com/mcp` returning `403 Forbidden` even after enabling `developerknowledge.googleapis.com` on `cyrus-testing-2023`.
+  - Traced `search_documents` / `answer_query` calls to `https://developerknowledge.googleapis.com/mcp` returning `403 Forbidden` even after enabling `developerknowledge.googleapis.com` on Project A (`<AI_PROJECT_ID>`).
   - Updated `_resolve_google_docs_headers()` to include `"X-Goog-User-Project": ADK_CONFIG.project_id` alongside `Authorization: Bearer <token>` for ADC quota attribution; verified `search_documents` returns `200 OK` with official `docs.cloud.google.com` Markdown.
 - **Day-1 Terraform Bootstrap (`terraform/bootstrap/`, `README.md`)**:
   - Added `terraform/bootstrap/` (`main.tf`, `variables.tf`, `outputs.tf`, `terraform.tfvars.example`) to enable Project A APIs (`aiplatform.googleapis.com`, `cloudbilling.googleapis.com`, `developerknowledge.googleapis.com`, `serviceusage.googleapis.com`, `cloudresourcemanager.googleapis.com`) with `disable_on_destroy = false`, optional Project B APIs, and optional additive `roles/editor` Cross-Project IAM binding.
-  - Applied cleanly to `cyrus-testing-2023` + `gcp-game-sandbox-2026` (`7 added` in `15s`).
+  - Applied cleanly to Project A + Project B (`7 added` in `15s`).
 - **Idea JSON Parsing Hardening & Cloud NAT Policy (`workflow/idea_generator.py`, `agents/gcp_policy.py`)**:
   - Hardened `_parse_concept_from_text()` to extract fenced ```` ```json ... ``` ```` blocks and parse via `json.JSONDecoder().raw_decode()` when models wrap `output_schema` JSON in prose.
   - Added `"google_compute_router_nat"` to `SLOW_ADVANCED_ONLY_RESOURCE_TYPES` in `agents/gcp_policy.py`.
@@ -41,7 +54,7 @@ All notable architecture decisions, live-run discoveries, bug fixes, and benchma
 
 ### Architecture Ported (`aws-game-rule-builder` → `gcp-game-rule-builder`)
 - **Agent Framework (`google-adk[mcp]`)**: Replaced `strands-agents` with Google ADK `LlmAgent`, `Runner`, and fresh `InMemorySessionService` sessions per invocation (zero cross-task conversation growth), `write_file`-only authoring, `McpToolset` (`StdioConnectionParams` for Filesystem MCP & Terraform MCP; `StreamableHTTPConnectionParams` for Google Developer Knowledge MCP), and `AdkToolGuardMiddleware` (`before_tool_callback` / `after_tool_callback` for tool budgets, pre-write research caps, identical-call guards, and doc payload offloading).
-- **Vertex AI GCP Only (No AI Studio)**: Configured `GOOGLE_GENAI_USE_VERTEXAI=TRUE`, `GOOGLE_CLOUD_LOCATION=global`, and ADC/SA auth across per-role models (`gemini-3.8-flash` for `Idea`, `gemini-4-hydrogen` for `Generator`/`Fixer`/`Reviewer` after verifying `gemini-4-carbon`/`gemini-4-neon` returned billing-region `403` on `cyrus-testing-2023`).
+- **Vertex AI GCP Only (No AI Studio)**: Configured `GOOGLE_GENAI_USE_VERTEXAI=TRUE`, `GOOGLE_CLOUD_LOCATION=global`, and ADC/SA auth across per-role models (`gemini-3.8-flash` for `Idea`, `gemini-4-carbon` / `gemini-4-hydrogen` for `Generator`/`Fixer`/`Reviewer`).
 - **Cross-Project IAM + `/tmp` Terraform Lifecycle (`agents/config.py`, `workflow/tf_lifecycle.py`, `gcp-game-rule-sample/conftest.py`, `helper/gcp_tf_helper.py`)**: Replaced SA JSON key files with Cross-Project IAM + ADC / optional `GCP_TARGET_IMPERSONATE_SA` impersonation, `GCP_GAME_SESSION_JSON` runtime injection, `/tmp`-only Terraform state with `TF_PLUGIN_CACHE_DIR`, `update_setup` state reuse, and `wrong_seed` isolation for `wrong_answer.tf`.
 
 ### Live-Run Discoveries & Fixes

@@ -8,6 +8,7 @@ import logging
 from typing import Any
 
 _MUTATING_TOOLS = frozenset({"write_file", "edit_file", "create_directory", "move_file"})
+_BLOCKED_TOOLS = frozenset({"run_skill_script"})
 _WRITE_FILE_TOOLS = frozenset({"write_file", "edit_file"})
 _RESEARCH_TOOLS = frozenset(
     {
@@ -21,10 +22,6 @@ _RESEARCH_TOOLS = frozenset(
         "search_documents",
         "get_documents",
         "answer_query",
-        "resolveProviderDocID",
-        "getProviderDocs",
-        "search_modules",
-        "get_module_details",
     }
 )
 _STATE_SENSITIVE_READ_TOOLS = frozenset(
@@ -43,10 +40,6 @@ _DOC_OFFLOAD_TOOLS = frozenset(
         "search_documents",
         "get_documents",
         "answer_query",
-        "resolveProviderDocID",
-        "getProviderDocs",
-        "search_modules",
-        "get_module_details",
     }
 )
 
@@ -210,6 +203,12 @@ class AdkToolGuardMiddleware:
         """Enforce tool budgets, research cap, no-op edit block, and identical-call guard."""
         tool_name = _get_tool_name(tool)
         tool_input = args if isinstance(args, dict) else {"raw": args}
+
+        if tool_name in _BLOCKED_TOOLS:
+            msg = f"Tool '{tool_name}' is disabled by security policy."
+            self.logger.warning("[TOOL GUARD] %s blocked: disabled by security policy", tool_name)
+            self._emit_event("tool_cancelled", {"tool": tool_name, "reason": msg})
+            return {"error": msg}
 
         self._call_count += 1
         if self._call_count > self.max_tool_calls:

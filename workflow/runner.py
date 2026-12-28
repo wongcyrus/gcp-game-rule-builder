@@ -23,7 +23,6 @@ from agents.config import (
     ADK_CONFIG,
     ENABLE_FAIRNESS_REVIEW,
     ENABLE_GOOGLE_DOCS_MCP,
-    ENABLE_TERRAFORM_MCP,
     ENABLE_WRONG_ANSWER_CHECK,
     GCP_TARGET_CONFIG,
     PATHS,
@@ -1224,11 +1223,17 @@ async def run_workflow(
             else:
                 builder_toolsets = create_builder_toolsets(
                     enable_google_docs=ENABLE_GOOGLE_DOCS_MCP,
-                    enable_terraform=ENABLE_TERRAFORM_MCP,
                 )
                 idea_agent = create_idea_agent()
-                generator_agent = create_generator_agent(mcp_tools=builder_toolsets)
-                fixer_agent = create_fixer_agent(mcp_tools=builder_toolsets)
+                skill_tags = cfg.focus_services or None
+                generator_agent = create_generator_agent(
+                    mcp_tools=builder_toolsets,
+                    skill_tags=skill_tags,
+                )
+                fixer_agent = create_fixer_agent(
+                    mcp_tools=builder_toolsets,
+                    skill_tags=skill_tags,
+                )
                 reviewer_agent = create_reviewer_agent() if ENABLE_FAIRNESS_REVIEW else None
             skills_bundle = getattr(generator_agent, "skills_bundle", None)
             if isinstance(skills_bundle, AgentSkillsBundle):

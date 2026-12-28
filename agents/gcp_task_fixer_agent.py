@@ -1,6 +1,7 @@
 """GCP Terraform Stateful Python Task Fixer Agent (Google ADK)."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
 from google.adk.agents import LlmAgent
@@ -29,6 +30,7 @@ def get_fixer_instructions(skills_prompt: str = "") -> str:
         "- NEVER use `edit_file` — full `write_file` prevents partial-match loops.\n"
         "- **Research budget**: Read ONLY the broken files inside the target task directory and start calling `write_file` within your first 10 tool calls (research tools are blocked after 16 pre-write calls).\n"
         "- After updating `setup.tf`, `answer.tf`, or `wrong_answer.tf`, call `validate_tf_local(task_directory, filename)` and then `validate_task_local(task_directory)` to verify all 13 files locally before finishing.\n"
+        "- When `<available_skills>` is loaded, use `load_skill` / `load_skill_resource` to consult `gcp-game-tf` or relevant official Google Cloud skills; official Google Cloud skills complement (never override) the repo-local `gcp-game-tf` Google Cloud Console-only `instruction.md` and pure Python `google-cloud-*` SDK `test_05_check.py` contract.\n"
         f"- The MCP filesystem is rooted at: {PATHS.tests_root.parent}\n"
         "- Rewrite ONLY the broken file(s).\n"
         + skills_section
@@ -50,6 +52,7 @@ def create_fixer_agent(
     *,
     enable_skills: bool | None = None,
     skills_bundle: AgentSkillsBundle | None = None,
+    skill_tags: Sequence[str] | None = None,
 ) -> LlmAgent:
     """Create the stateful Python GCP Terraform task fixer Google ADK LlmAgent."""
     ADK_CONFIG.validate_vertex_env()
@@ -66,6 +69,7 @@ def create_fixer_agent(
         skills_bundle=skills_bundle,
         env_dirs=GCP_SKILLS_DIRS,
         allowlist_raw=GCP_OFFICIAL_SKILLS,
+        tags=skill_tags,
     )
     prompt = get_fixer_instructions(resolved_skills.instructions_prompt)
     agent = LlmAgent(

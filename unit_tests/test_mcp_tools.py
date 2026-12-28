@@ -5,31 +5,26 @@ import pytest
 from agents import mcp_tools
 
 
-def test_create_filesystem_and_google_docs_and_terraform_toolsets(
+def test_create_filesystem_and_google_docs_toolsets(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("GOOGLE_DEVELOPER_KNOWLEDGE_API_KEY", "test-api-key")
-    monkeypatch.setenv("TERRAFORM_MCP_COMMAND", "docker")
-    monkeypatch.setenv("TERRAFORM_MCP_ARGS", "run -i --rm hashicorp/terraform-mcp-server")
 
     fs_ts = mcp_tools.create_filesystem_mcp_toolset(root_dir="/tmp/repo")
     docs_ts = mcp_tools.create_google_docs_mcp_toolset()
-    tf_ts = mcp_tools.create_terraform_mcp_toolset()
 
     assert fs_ts._connection_params.server_params.command == "npx"
     assert "/tmp/repo" in fs_ts._connection_params.server_params.args
     assert docs_ts._connection_params.url == mcp_tools.GOOGLE_DOCS_MCP_URL
     assert docs_ts._connection_params.headers == {"X-Goog-Api-Key": "test-api-key"}
     assert docs_ts.tool_filter == list(mcp_tools.GOOGLE_DOCS_ALLOWED_TOOLS)
-    assert tf_ts._connection_params.server_params.command == "docker"
-    assert "hashicorp/terraform-mcp-server" in tf_ts._connection_params.server_params.args
+    assert not hasattr(mcp_tools, "create_terraform_mcp_toolset")
 
 
 def test_optional_toolsets_disabled_and_builder_toolsets(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     assert mcp_tools.optional_google_docs_toolsets(enabled=False) == []
-    assert mcp_tools.optional_terraform_toolsets(enabled=False) == []
 
     monkeypatch.setattr(
         mcp_tools,
@@ -38,17 +33,9 @@ def test_optional_toolsets_disabled_and_builder_toolsets(
     )
     assert mcp_tools.optional_google_docs_toolsets(enabled=True) == []
 
-    monkeypatch.setattr(
-        mcp_tools,
-        "create_terraform_mcp_toolset",
-        lambda: (_ for _ in ()).throw(RuntimeError("boom")),
-    )
-    assert mcp_tools.optional_terraform_toolsets(enabled=True) == []
-
     bundle = mcp_tools.create_builder_toolsets(
         root_dir="/tmp/repo",
         enable_google_docs=False,
-        enable_terraform=False,
     )
     assert len(bundle) == 1
 

@@ -1,6 +1,7 @@
 """GCP Task Idea Generator Agent with Memory (Google ADK)."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 import json
 import os
@@ -11,9 +12,10 @@ from typing import Any, Literal
 from google.adk.agents import LlmAgent
 from pydantic import BaseModel, Field
 
-from agents.config import ADK_CONFIG, PATHS
+from agents.config import ADK_CONFIG, ENABLE_AGENT_SKILLS, GCP_OFFICIAL_SKILLS, GCP_SKILLS_DIRS, PATHS
 from agents.gcp_policy import format_concise_policy_prompt
 from agents.logging_middleware import AdkToolGuardMiddleware
+from agents.skill_loader import discover_skill_directories
 from agents.task_dedup import extract_tf_fingerprint
 
 
@@ -213,21 +215,44 @@ class TaskIdeasMemory:
         self.save()
 
 
+def get_idea_instructions(skills_hint: Sequence[str] | None = None) -> str:
+    """Return idea-agent instructions with optional read-only official skill topic coverage."""
+    topics = list(skills_hint) if skills_hint is not None else []
+    if not topics and ENABLE_AGENT_SKILLS:
+        _, _, official_names = discover_skill_directories(
+            env_dirs=GCP_SKILLS_DIRS,
+            allowlist_raw=GCP_OFFICIAL_SKILLS,
+        )
+        topics = list(official_names)
+    if not topics:
+        return IDEA_AGENT_INSTRUCTIONS
+    return (
+        IDEA_AGENT_INSTRUCTIONS
+        + "\n=== AVAILABLE OFFICIAL GCP SKILL TOPICS ===\n"
+        + "The generator/fixer agents have official Google Cloud skills for: "
+        + ", ".join(topics)
+        + ".\n"
+    )
+
+
 def create_idea_agent(
     tools: list[Any] | None = None,
     model: str | Any | None = None,
     middleware: AdkToolGuardMiddleware | None = None,
+    *,
+    skills_hint: Sequence[str] | None = None,
 ) -> LlmAgent:
     """Create the Google ADK task idea generator LlmAgent (Project A Vertex AI)."""
     ADK_CONFIG.validate_vertex_env()
     resolved_model = model or ADK_CONFIG.get_model_id_for_role("idea")
     tool_guard = middleware or AdkToolGuardMiddleware()
     agent_tools: list[Any] = list(tools) if tools else []
+    prompt = get_idea_instructions(skills_hint=skills_hint)
 
     agent = LlmAgent(
         name="GcpTaskIdeaAgent",
         model=resolved_model,
-        instruction=lambda _ctx, text=IDEA_AGENT_INSTRUCTIONS: text,
+        instruction=lambda _ctx, text=prompt: text,
         tools=agent_tools,
         include_contents="none",
         output_schema=GcpTaskConcept,

@@ -1,6 +1,7 @@
 """GCP Terraform Stateful Python Task Generator Agent (Google ADK)."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
 from google.adk.agents import LlmAgent
@@ -36,10 +37,13 @@ def get_generator_instructions(skills_prompt: str = "") -> str:
         "`instruction.md` `{{var}}` placeholders, `session.json` schema, and `test_05_check.py` AST before finishing; fix any reported issues immediately.\n"
         "- Avoid slow >5-minute resources (`google_sql_database_instance`, `google_container_cluster`) in `BEGINNER` tasks; "
         "prefer fast-provisioning services (Cloud Storage, Pub/Sub, Cloud Run v2, Firestore, Secret Manager, Cloud Scheduler, Cloud Logging/Monitoring, VPC).\n"
-        "- When Google Developer Knowledge MCP (`search_documents` / `get_documents`) or Terraform MCP tools are available, "
-        "query them to verify exact `hashicorp/google` resource arguments and current **Google Cloud Console** navigation paths, tabs, and field labels.\n"
+        "- Use `SkillToolset` (`gcp-game-tf`, `google-cicd-terraform`, `terraform-style-guide`) + `validate_tf_local` "
+        "for Terraform schema and style, and when Google Developer Knowledge MCP (`search_documents` / `get_documents`) is available, "
+        "query it for live **Google Cloud Console** navigation paths, tabs, and field labels.\n"
         "- When `<available_skills>` is loaded, call `load_skill(\"gcp-game-tf\")` before writing Terraform templates, "
-        "and `load_skill(\"gcp-game-vpc\")` for any VPC/subnet/firewall/route task.\n"
+        "`load_skill(\"gcp-game-vpc\")` for any VPC/subnet/firewall/route task, and use `load_skill` / `load_skill_resource` "
+        "for relevant official Google Cloud skills. Official Google Cloud skills complement — and NEVER override — the "
+        "repo-local `gcp-game-tf` Google Cloud Console-only `instruction.md` and pure Python `google-cloud-*` SDK `test_05_check.py` contract.\n"
         f"- The MCP filesystem is rooted at: {PATHS.tests_root.parent}\n"
         f"- Task directory (pre-created): {PATHS.game_root}/XXX_task_name/\n"
         + skills_section
@@ -89,6 +93,7 @@ def create_generator_agent(
     *,
     enable_skills: bool | None = None,
     skills_bundle: AgentSkillsBundle | None = None,
+    skill_tags: Sequence[str] | None = None,
 ) -> LlmAgent:
     """Create the stateful Python GCP Terraform task generator Google ADK LlmAgent."""
     ADK_CONFIG.validate_vertex_env()
@@ -105,6 +110,7 @@ def create_generator_agent(
         skills_bundle=skills_bundle,
         env_dirs=GCP_SKILLS_DIRS,
         allowlist_raw=GCP_OFFICIAL_SKILLS,
+        tags=skill_tags,
     )
     prompt = get_generator_instructions(resolved_skills.instructions_prompt)
     agent = LlmAgent(

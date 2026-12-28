@@ -123,3 +123,20 @@ def test_after_model_callback_accumulates_and_resets_model_usage() -> None:
     guard.reset_turn_counters()
     assert guard.model_usage["cycles"] == 0
     assert guard.model_usage["total_tokens"] == 0
+
+
+def test_run_skill_script_is_blocked_and_read_skill_tools_allowed() -> None:
+    guard = AdkToolGuardMiddleware(max_tool_calls=10)
+    blocked = guard.before_tool_callback(_tool("run_skill_script"), {"skill_name": "x"}, None)
+    assert blocked is not None and "error" in blocked
+
+    assert guard.before_tool_callback(_tool("list_skills"), {}, None) is None
+    assert guard.before_tool_callback(_tool("load_skill"), {"skill_name": "gcp-game-tf"}, None) is None
+    assert (
+        guard.before_tool_callback(
+            _tool("load_skill_resource"),
+            {"skill_name": "gcp-game-tf", "resource_path": "references/guide.md"},
+            None,
+        )
+        is None
+    )

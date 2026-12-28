@@ -1,10 +1,9 @@
-"""Google ADK MCP toolset helpers (Filesystem, Google Developer Knowledge, HashiCorp Terraform)."""
+"""Google ADK MCP toolset helpers (Filesystem and Google Developer Knowledge)."""
 from __future__ import annotations
 
 from collections.abc import Sequence
 import logging
 import os
-import shlex
 from typing import Any
 
 from google.adk.tools.mcp_tool.mcp_session_manager import (
@@ -23,15 +22,6 @@ GOOGLE_DOCS_ALLOWED_TOOLS: tuple[str, ...] = (
     "search_documents",
     "get_documents",
     "answer_query",
-)
-
-TERRAFORM_MCP_IMAGE = "hashicorp/terraform-mcp-server"
-DEFAULT_TERRAFORM_MCP_COMMAND = "docker"
-DEFAULT_TERRAFORM_MCP_ARGS: tuple[str, ...] = (
-    "run",
-    "-i",
-    "--rm",
-    TERRAFORM_MCP_IMAGE,
 )
 
 
@@ -95,36 +85,6 @@ def create_google_docs_mcp_toolset(
     )
 
 
-def create_terraform_mcp_toolset(
-    command: str | None = None,
-    args: Sequence[str] | None = None,
-    allowed_tools: Sequence[str] | None = None,
-) -> McpToolset:
-    """Create an ADK Stdio McpToolset for HashiCorp Terraform MCP Server."""
-    resolved_cmd = (
-        command
-        or os.getenv("TERRAFORM_MCP_COMMAND", "").strip()
-        or DEFAULT_TERRAFORM_MCP_COMMAND
-    )
-    if args is not None:
-        resolved_args = list(args)
-    else:
-        raw_args = os.getenv("TERRAFORM_MCP_ARGS", "").strip()
-        resolved_args = shlex.split(raw_args) if raw_args else list(DEFAULT_TERRAFORM_MCP_ARGS)
-
-    kwargs: dict[str, Any] = {
-        "connection_params": StdioConnectionParams(
-            server_params=StdioServerParameters(
-                command=resolved_cmd,
-                args=resolved_args,
-            )
-        )
-    }
-    if allowed_tools is not None:
-        kwargs["tool_filter"] = list(allowed_tools)
-    return McpToolset(**kwargs)
-
-
 def optional_google_docs_toolsets(
     *,
     enabled: bool = True,
@@ -144,30 +104,14 @@ def optional_google_docs_toolsets(
         return []
 
 
-def optional_terraform_toolsets(*, enabled: bool = True) -> list[McpToolset]:
-    """Return [Terraform McpToolset] when enabled, or [] on error/disabled."""
-    if not enabled:
-        return []
-    try:
-        return [create_terraform_mcp_toolset()]
-    except Exception as exc:
-        logger.warning(
-            "HashiCorp Terraform MCP unavailable (%s); continuing without it.",
-            exc,
-        )
-        return []
-
-
 def create_builder_toolsets(
     *,
     root_dir: str | None = None,
     enable_google_docs: bool = True,
-    enable_terraform: bool = True,
 ) -> list[McpToolset]:
     """Build the standard list of ADK McpToolsets for Generator and Fixer agents."""
     toolsets: list[McpToolset] = [create_filesystem_mcp_toolset(root_dir=root_dir)]
     toolsets.extend(optional_google_docs_toolsets(enabled=enable_google_docs))
-    toolsets.extend(optional_terraform_toolsets(enabled=enable_terraform))
     return toolsets
 
 

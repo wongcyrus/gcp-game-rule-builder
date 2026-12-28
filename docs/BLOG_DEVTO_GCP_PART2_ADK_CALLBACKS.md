@@ -1,16 +1,18 @@
 ---
-title: "Part 2: Inside Google ADK — Multi-Agent Graph Streaming, after_model_callback FinOps & Engineering Chronicle"
+title: "Part 4: Inside Google ADK — Native SkillToolset, Multi-Agent Streaming, FinOps & Lean MCP"
 published: false
-description: "How we wired BaseAgent sub_agents for ADK Web UI, implemented lossless after_model_callback costing and MCP payload offloading, and fixed 7 real-world GCP/ADK bugs."
+description: "How we wired BaseAgent sub_agents for ADK Web UI, native ADK SkillToolset (LAZY disclosure), after_model_callback FinOps, Lean MCP payload offloading, and fixed 7 real-world GCP/ADK bugs."
 tags: gcp, googleadk, gemini, aiagents
-series: "Building an Autonomous GCP Learning Exercise Generator with Google ADK"
+series: "GCP Pocket Monster RPG & Autonomous Google ADK Lab Generator"
 cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/cover_part2_gde.jpg
 ---
 
 > **Series Overview**:
-> - **Part 1**: Architecture, why every design choice exists, fresh ADK session isolation, and the 5-phase stateful grader lifecycle.
-> - **Part 2 (this post)**: Inside Google ADK — `BaseAgent` multi-agent graph streaming, `after_model_callback` FinOps, MCP offloading, and our engineering bug-fix chronicle.
-> - **Part 3**: One complete `$0.26` cycle end-to-end — real prompts, all 16 generated output files (`164_uptime_check_create`), and `19/19` live benchmarks.
+> - **Part 1**: *Learn Google Cloud by Playing a Pocket Monster RPG* — the gamified learning experience, 6 GCP regions, 36 interactive service pylons, 4-trial capture battles, on-device Gemma 4 AI Tutor, and classroom Exam Mode.
+> - **Part 2**: *Inside GCP Pocket Monster RPG* — durable Cloud Workflows grading, hardened Firebase Hosting/Identity Platform, isolated random-suffixed Terraform projects, and zero-key Cross-Project IAM.
+> - **Part 3**: *Why We Built a 4-Loop GCP Learning Exercise Generator* — how tasks are autonomously created with Google ADK, fresh session isolation, and the 5-phase stateful grader lifecycle.
+> - **Part 4 (this post)**: *Inside Google ADK* — `BaseAgent` multi-agent graph streaming, native `SkillToolset` (`21` skills), `after_model_callback` FinOps, and Lean MCP (zero Terraform Docker).
+> - **Part 5**: *One Complete `$0.26` Cycle End-to-End* — real prompts, all 16 output artifacts, and live `SkillToolset` benchmarks.
 
 ---
 
@@ -31,16 +33,15 @@ async with Aclosing(agent.run_async(sub_ctx)) as agen:
 
 _builder_toolsets = create_builder_toolsets(
     enable_google_docs=ENABLE_GOOGLE_DOCS_MCP,
-    enable_terraform=ENABLE_TERRAFORM_MCP,
 )
 
 root_agent = GcpRuleBuilderWorkflowAgent(
     name="gcp_rule_builder_workflow",
     sub_agents=[
         create_idea_agent(),                                      # include_contents="none", output_key="task_concept"
-        create_generator_agent(mcp_tools=_builder_toolsets),      # real McpToolset + validate_tf_local
+        create_generator_agent(mcp_tools=_builder_toolsets),      # Lean McpToolset + ADK SkillToolset + validate_tf_local
         create_reviewer_agent(),                                  # include_contents="none", output_key="fairness_review"
-        create_fixer_agent(mcp_tools=_builder_toolsets),          # real McpToolset + validate_task_local
+        create_fixer_agent(mcp_tools=_builder_toolsets),          # Lean McpToolset + ADK SkillToolset + validate_task_local
     ],
 )
 ```
@@ -54,7 +55,7 @@ Instead of wrapping outer `Runner` calls to estimate tokens or letting MCP docum
 ![Google ADK Native Sub-Agent & Middleware Lifecycle](https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/adk_middleware_lifecycle.jpg)
 
 - **Lossless Cost Accounting (`after_model_callback`)**: Captures every LLM turn's `usage_metadata` (`input_tokens`, `cache_read_tokens`, `output_tokens`, `thoughts_tokens`) and computes exact USD spend using live prices from the **Google Cloud Billing Catalog API** (`services/C7E2-9256-1C43`, `strict=True`).
-- **Context-Window Protection (`after_tool_callback`)**: Tools in `_DOC_OFFLOAD_TOOLS` (`search_documents`, `get_documents`, `answer_query`, `resolveProviderDocID`, `getProviderDocs`, `search_modules`, `get_module_details`) have large outputs offloaded so the model doesn't re-pay input tokens for raw Markdown on subsequent turns.
+- **Context-Window Protection (`after_tool_callback`)**: Tools in `_DOC_OFFLOAD_TOOLS` (`search_documents`, `get_documents`, `answer_query`) have large outputs offloaded so the model doesn't re-pay input tokens for raw Markdown on subsequent turns, while `list_skills`, `load_skill`, and `load_skill_resource` stay inline and `run_skill_script` is explicitly blocked in `before_tool_callback`.
 - **Pre-Write Research Budget (`before_tool_callback`)**: Caps `GcpTaskGeneratorAgent` at `max_pre_write_research_calls=18` and `max_tool_calls=75` (`16` / `60` for `GcpTaskFixerAgent`) so agents never stall in infinite doc-reading loops.
 
 ```python
@@ -94,14 +95,14 @@ if (
     }
 ```
 
-### How MCP Solves the "Stale Training Data" Problem
-Because GCP services and `hashicorp/google` Terraform schemas change continuously, relying on frozen LLM weights causes hallucinated arguments and broken SDK checks. `agents/mcp_tools.py` attaches three `McpToolset` servers to `GcpTaskGeneratorAgent` and `GcpTaskFixerAgent`:
+### Native ADK `SkillToolset` (LAZY Disclosure + Read-Only Guardrails) & Why We Dropped Terraform MCP
+Because GCP services and `hashicorp/google` Terraform schemas evolve continuously, relying on frozen LLM weights causes hallucinated arguments and broken SDK checks. Originally we attached a Dockerized HashiCorp Terraform MCP (`hashicorp/terraform-mcp-server`) over Stdio, but in practice it added Docker startup overhead and multi-call schema-lookup latency.
+
+Instead, we paired **Lean MCP** with **Native Google ADK `SkillToolset`** (`google-adk 2.17.1`):
 
 1. **Google Developer Knowledge MCP (`https://developerknowledge.googleapis.com/mcp`)**: Exposes `search_documents`, `get_documents`, and `answer_query` over Streamable HTTP (with ADC Bearer + `X-Goog-User-Project`), grounding student guides and `google-cloud-*` SDK assertions in live official GCP docs.
-2. **HashiCorp Terraform MCP (`hashicorp/terraform-mcp-server`)**: Exposes `resolveProviderDocID`, `getProviderDocs`, `search_modules`, and `get_module_details` over Stdio so `setup.tf`, `answer.tf`, and `wrong_answer.tf` use exact current `hashicorp/google` provider attributes.
-3. **Filesystem MCP (`@modelcontextprotocol/server-filesystem`)**: Scopes file authoring strictly to the target rule repository root (`PATHS.tests_root.parent`).
-
-Paired with `after_tool_callback` payload offloading (`_DOC_OFFLOAD_TOOLS`), agents look up live GCP/Terraform specs on demand without paying repeated context-window token costs across turns.
+2. **Filesystem MCP (`@modelcontextprotocol/server-filesystem`)**: Scopes file authoring strictly to the target rule repository root (`PATHS.tests_root.parent`).
+3. **Native ADK `SkillToolset` (`21` Skills, `SkillDiscoveryMode.LAZY`)**: `scripts/sync_google_skills.py` syncs `18` curated official Google Cloud skills (`github.com/google/skills`) + official HashiCorp `terraform-style-guide` (`github.com/hashicorp/agent-skills`) into `.gcp-skills/`, alongside repo-local `gcp-game-tf` and `gcp-game-vpc`. `SkillToolset` loads skills on demand (`tool_filter=["list_skills", "load_skill", "load_skill_resource"]`) with `run_skill_script` double-blocked in both `tool_filter` and `AdkToolGuardMiddleware.before_tool_callback`. Repo-local `gcp-game-tf` rules always take precedence (Console-only `instruction.md`, single-file Terraform fixtures, pure Python `google-cloud-*` `test_05_check.py`), and `validate_tf_local` (`terraform validate` + `python-hcl2` + `gcp_policy.py`) verifies HCL locally with zero Docker containers.
 
 ---
 
@@ -120,7 +121,7 @@ Paired with `after_tool_callback` payload offloading (`_DOC_OFFLOAD_TOOLS`), age
 ## 4. Engineering Chronicle: 7 Real Bugs Hit & Fixed
 
 1. **ADK Jinja2 `{{var}}` Collision & Pydantic v2 `extra="forbid"`**: Passing Jinja2 student placeholders (`{{project_id}}`) in `LlmAgent(instruction=...)` caused ADK to treat `{{...}}` as session-state template variables, while attaching `tool_guard` to `LlmAgent` failed under Pydantic v2. **Fix**: Wrapped `instruction=lambda _ctx: ...` in a callable and used `object.__setattr__`.
-2. **Vertex AI Model Routing & Embedding Calibration**: `gemini-4-carbon`/`gemini-4-neon` hit billing-region `403`s on `cyrus-testing-2023`, `gemini-embedding-001` failed on `global`, and `cosine_threshold=0.70` rejected distinct GCP services (`0.70–0.78`). **Fix**: Routed `Idea` to `gemini-3.8-flash`, `Generator`/`Fixer`/`Reviewer` to `gemini-4-hydrogen` (`global`), `VertexEmbedder` to `us-central1`, and raised `cosine_threshold` to `0.85`.
+2. **Vertex AI Model Routing & Embedding Calibration**: `gemini-embedding-001` failed on `global`, and `cosine_threshold=0.70` rejected distinct GCP services (`0.70–0.78`). **Fix**: Routed `Idea` to `gemini-3.8-flash`, `Generator`/`Fixer`/`Reviewer` to `gemini-4-carbon` (`global`), `VertexEmbedder` to `us-central1`, and raised `cosine_threshold` to `0.85`.
 3. **The `006_firestore_ttl_create` Leak (`409 Database already exists`)**: An early task created a `(default)` Firestore database with `deletion_policy = "ABANDON"`, corrupting the shared sandbox on retry, while `GcpTaskFixerAgent` lacked `setup` Terraform outputs. **Fix**: Banned `ABANDON`/`RETAIN`/`prevent_destroy`, required randomized named Firestore DBs (`deletion_policy = "DELETE"`), extended `sweep_orphaned_game_resources()`, and passed `setup` outputs into Fixer diagnostics.
 4. **Per-Task `google_project_service` & `terraform/bootstrap/`**: Moved API enablement into each task's `setup.tf` (`disable_on_destroy = false`) and added `terraform/bootstrap/` for Day-1 Project A & Project B IAM/API setup.
 5. **Silent Reviewer Costs (`$0.0000`) & Live Billing SKUs**: `_run_adk_reviewer_async()` returned a plain `dict` that `extract_detailed_usage()` didn't unpack, hiding Reviewer costs during our `$10` sweep, while Billing SKU matching needed strict filtering. **Fix**: Wired `after_model_callback` onto all 4 `LlmAgent`s and added `strict=True` SKU filtering (excluding `Storage`/`Batch`/`Flex`/`Offpeak`/`Priority`/`Cyber`/`CodeMender`).

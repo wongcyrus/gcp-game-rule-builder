@@ -1,18 +1,22 @@
 ---
-title: "Part 1: Why We Built a 4-Loop GCP Learning Exercise Generator (Architecture, Sessions & 5-Phase Lifecycle)"
+title: "Part 3: Why We Built a 4-Loop GCP Learning Exercise Generator (Architecture, Sessions & 5-Phase Lifecycle)"
 published: false
 description: "Why autonomous cloud lab generation needs 4-loop progressive gating, a 4-repo security boundary, fresh ADK sessions, Cross-Project IAM + ADC, and a 5-phase stateful grader lifecycle."
 tags: gcp, googleadk, terraform, aiagents
-series: "Building an Autonomous GCP Learning Exercise Generator with Google ADK"
+series: "GCP Pocket Monster RPG & Autonomous Google ADK Lab Generator"
 cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/cover_gde.jpg
 ---
 
 {% youtube n1mRNGnTh4w %}
 
 > **Series Overview**:
-> - **Part 1 (this post)**: Architecture, why every design choice exists, fresh ADK session isolation, and the 5-phase stateful grader lifecycle.
-> - **Part 2**: Inside Google ADK — `BaseAgent` multi-agent graph streaming, `after_model_callback` FinOps, MCP offloading, and our engineering bug-fix chronicle.
-> - **Part 3**: One complete `$0.26` cycle end-to-end — real prompts, all 16 generated output files (`164_uptime_check_create`), and `19/19` live benchmarks.
+> - **Part 1**: *Learn Google Cloud by Playing a Pocket Monster RPG* — the gamified learning experience, 6 GCP regions, 36 interactive service pylons, 4-trial capture battles, on-device Gemma 4 AI Tutor, and classroom Exam Mode.
+> - **Part 2**: *Inside GCP Pocket Monster RPG* — durable Cloud Workflows grading, hardened Firebase Hosting/Identity Platform, isolated random-suffixed Terraform projects, and zero-key Cross-Project IAM.
+> - **Part 3 (this post)**: *Why We Built a 4-Loop GCP Learning Exercise Generator* — how tasks are autonomously created with Google ADK, fresh session isolation, and the 5-phase stateful grader lifecycle.
+> - **Part 4**: *Inside Google ADK* — `BaseAgent` multi-agent graph streaming, native `SkillToolset` (`21` skills), `after_model_callback` FinOps, and Lean MCP (zero Terraform Docker).
+> - **Part 5**: *One Complete `$0.26` Cycle End-to-End* — real prompts, all 16 output artifacts, and live `SkillToolset` benchmarks.
+
+In Parts 1–2, we explored GCP Pocket Monster RPG and its durable serverless grader — here is how `gcp-game-rule-builder` autonomously creates and live-verifies those GCP tasks at scale.
 
 ---
 
@@ -22,7 +26,7 @@ In the past, creating hands-on Google Cloud learning exercises was a completely 
 - **GCP evolves faster than static lab repos**: New services, updated Terraform `hashicorp/google` resource schemas, changing API enablement dependencies, and Google Cloud Console changes quickly make hand-written labs stale.
 - **Every single exercise requires 16 coordinated artifacts**: A creator has to write a spoiler-free challenge brief, a Console walkthrough, `setup.tf`, a calibration `answer.tf`, a broken `wrong_answer.tf` fixture, live `google-cloud-*` SDK assertions, and idempotent cleanup—then manually deploy, test, and tear down against a real GCP project.
 
-By combining **Google ADK** multi-agent orchestration with **Google Developer Knowledge MCP** (`https://developerknowledge.googleapis.com/mcp`) and **HashiCorp Terraform MCP**, **`gcp-game-rule-builder`** applies **Loop Engineering** to automate that entire lifecycle while grounding every exercise against the latest official GCP docs and live cloud verification.
+By combining **Google ADK** multi-agent orchestration (`gemini-4-carbon` for authoring/review and `gemini-3.8-flash` for ideation), **Native ADK `SkillToolset`** (`21` curated Google Cloud & HashiCorp skills), and **Lean MCP** (**Google Developer Knowledge MCP** + **Filesystem MCP**, zero Docker/Terraform MCP overhead), **`gcp-game-rule-builder`** applies **Loop Engineering** to automate that entire lifecycle while grounding every exercise against the latest official GCP docs and live cloud verification.
 
 ---
 
@@ -33,7 +37,7 @@ By combining **Google ADK** multi-agent orchestration with **Google Developer Kn
 Instead of trusting a single LLM pass, **4-Loop Engineering** stacks progressive governance and calibration around the model:
 
 1. **Loop 1 — Idea & Novelty Loop (`GcpTaskIdeaAgent` + `task_dedup.py`)**: Proposes a structured `GcpTaskConcept` and gates novelty with exact matching, Jaccard overlap (`< 0.65`), and `gemini-embedding-001` cosine similarity (`< 0.85`).
-2. **Loop 2 — Inner Authoring & `$0` Local Check Loop (`GcpTaskGeneratorAgent`)**: Researches live GCP docs/schemas via MCP under strict `AdkToolGuardMiddleware` budgets (`max_pre_write_research_calls=18`, `max_tool_calls=75`) and runs `$0` local validation (`validate_tf_local`, `validate_task_local`) before exiting.
+2. **Loop 2 — Inner Authoring & `$0` Local Check Loop (`GcpTaskGeneratorAgent`)**: Researches live GCP docs via Lean MCP (`Google Developer Knowledge MCP` + `Filesystem MCP`) and **Native ADK `SkillToolset`** (`21` skills in `SkillDiscoveryMode.LAZY` with read-only `tool_filter=["list_skills", "load_skill", "load_skill_resource"]`, excluding `run_skill_script`) under strict `AdkToolGuardMiddleware` budgets (`max_pre_write_research_calls=18`, `max_tool_calls=75`), and runs `$0` local validation (`validate_tf_local`, `validate_task_local`) before exiting.
 3. **Loop 3 — Independent Rubric / Judge Loop (`gcp_task_validator.py` + `TaskFairnessReviewerAgent`)**: Enforces structural separation of powers—a read-only, isolated reviewer (`tools=[]`, `include_contents="none"`, `output_schema=TaskFairnessReview`) audits `challenge.md`, `instruction.md`, Terraform, and `test_05_check.py` before spending any cloud time.
 4. **Loop 4 — Live Self-Calibration & Learning Loop (3-Mode `pytest` + `GcpTaskFixerAgent` + `TaskLessonsMemory`)**: Calibrates the grader against **known-good (`full_answer`)** and **known-bad (`skip_answer`, `wrong_answer`)** fixtures on a live GCP sandbox, feeds exact failures + `setup` Terraform outputs into `GcpTaskFixerAgent`, and distills recurring pitfalls into `task_lessons.json`—lifting our zero-shot pass rate from **52.6% to 80.0%**.
 

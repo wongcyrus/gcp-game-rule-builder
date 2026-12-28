@@ -11,9 +11,10 @@
 
 <p align="center">
   <a href="https://youtu.be/n1mRNGnTh4w">YouTube ADK Web UI Demo</a> •
-  <a href="docs/BLOG_DEVTO_GCP_PART1_ARCHITECTURE.md">Part 1: Architecture &amp; Lifecycle</a> •
-  <a href="docs/BLOG_DEVTO_GCP_PART2_ADK_CALLBACKS.md">Part 2: Native ADK &amp; Middleware</a> •
-  <a href="docs/BLOG_DEVTO_GCP_PART3_CYCLE_AND_BENCHMARKS.md">Part 3: $0.26 Cycle &amp; Benchmarks</a>
+  Part 1–2: GCP Pocket Monster RPG (Game &amp; Grader) •
+  <a href="docs/BLOG_DEVTO_GCP_PART1_ARCHITECTURE.md">Part 3: Generator Architecture &amp; Lifecycle</a> •
+  <a href="docs/BLOG_DEVTO_GCP_PART2_ADK_CALLBACKS.md">Part 4: Inside Google ADK &amp; SkillToolset</a> •
+  <a href="docs/BLOG_DEVTO_GCP_PART3_CYCLE_AND_BENCHMARKS.md">Part 5: $0.26 Cycle &amp; Benchmarks</a>
 </p>
 
 ---
@@ -22,7 +23,7 @@
 
 Manually authoring hands-on Google Cloud learning exercises does not scale: GCP services, `hashicorp/google` Terraform schemas, API dependencies, and Cloud Console workflows evolve constantly, and each exercise requires **16 coordinated files** (`challenge.md`, `instruction.md`, `setup.tf`, `answer.tf`, `wrong_answer.tf`, `session.json`, `test_01_setup.py`–`test_06_cleanup.py`, `metadata.json`, and 3-mode verification transcripts).
 
-**`gcp-game-rule-builder`** applies **4-Loop Engineering** with **Google ADK**, **Google Developer Knowledge MCP**, and **HashiCorp Terraform MCP** to invent, author, review, and live-verify self-calibrating GCP exercises against real Google Cloud infrastructure—with zero manual editing.
+**`gcp-game-rule-builder`** applies **4-Loop Engineering** with **Google ADK**, **Native ADK `SkillToolset` (21 skills)**, and **Lean MCP** (**Google Developer Knowledge MCP** + **Filesystem MCP**, zero Docker/Terraform MCP overhead) to invent, author, review, and live-verify self-calibrating GCP exercises against real Google Cloud infrastructure—with zero manual editing.
 
 <p align="center">
   <img src="docs/images/arch_4loop_adk.jpg" alt="GcpRuleBuilderWorkflowAgent — 4-Loop Google ADK Architecture" width="820" />
@@ -34,12 +35,14 @@ Manually authoring hands-on Google Cloud learning exercises does not scale: GCP 
 
 1. **4-Loop Progressive Gating**:
    - **Loop 1 — Idea & Novelty (`GcpTaskIdeaAgent` + `task_dedup.py`)**: Steers across `CURRICULUM_SERVICES`, prevents duplicates via `TaskIdeasMemory` (`task_ideas_memory.json`), Jaccard overlap (`< 0.65`), and `gemini-embedding-001` cosine similarity (`< 0.85`).
-   - **Loop 2 — Authoring & `$0` Local Check (`GcpTaskGeneratorAgent`)**: Grounded by live GCP docs + Terraform schemas via `McpToolset`, enforces full `write_file` authoring, and validates HCL/AST locally (`validate_tf_local`, `validate_task_local`).
+   - **Loop 2 — Authoring & `$0` Local Check (`GcpTaskGeneratorAgent`)**: Grounded by live GCP docs via **Lean MCP** (`Google Developer Knowledge MCP` + `Filesystem MCP`) and **Native ADK `SkillToolset`** (`21` skills in `SkillDiscoveryMode.LAZY` with read-only `tool_filter=["list_skills", "load_skill", "load_skill_resource"]`, excluding `run_skill_script`), enforces full `write_file` authoring, and validates HCL/AST locally (`validate_tf_local`, `validate_task_local`).
    - **Loop 3 — Static Gate & Fairness Judge (`gcp_task_validator.py` + `GcpTaskFairnessReviewerAgent`)**: Multi-region `terraform validate` + isolated read-only reviewer (`tools=[]`, `include_contents="none"`, `output_schema=TaskFairnessReview`) before spending cloud time.
    - **Loop 4 — 3-Mode Live Calibration & Learning (`pytest` + `GcpTaskFixerAgent` + `TaskLessonsMemory`)**: Tests `full_answer` (must pass), `skip_answer` (must fail), and `wrong_answer` (must fail) on a live GCP sandbox, feeding failures + `setup` outputs to `GcpTaskFixerAgent` and distilling pitfalls into `task_lessons.json`.
 2. **Official Google ADK Multi-Agent Orchestration**:
    - `GcpRuleBuilderWorkflowAgent` (`adk_app/gcp_rule_builder/agent.py`) declares the 4 real `LlmAgent`s as `sub_agents` with `include_contents="none"` and `output_key`, executing them natively via `sub_agent.run_async(sub_ctx)` and streaming real ADK `Event`s + `EventActions(state_delta=...)`.
-   - `AdkToolGuardMiddleware` (`agents/logging_middleware.py`) enforces `before_tool_callback` research/call caps, `after_tool_callback` MCP payload offloading (`_DOC_OFFLOAD_TOOLS`), and lossless `after_model_callback` token/cost tracking against live **Google Cloud Billing Catalog API** SKUs (`services/C7E2-9256-1C43`).
+   - `AdkToolGuardMiddleware` (`agents/logging_middleware.py`) enforces `before_tool_callback` research/call caps (and blocks `run_skill_script` as defense-in-depth), `after_tool_callback` MCP payload offloading (`_DOC_OFFLOAD_TOOLS`), and lossless `after_model_callback` token/cost tracking against live **Google Cloud Billing Catalog API** SKUs (`services/C7E2-9256-1C43`).
+   - **Native ADK `SkillToolset` + `scripts/sync_google_skills.py`**: Syncs `18` curated official Google Cloud skills (`https://github.com/google/skills`) + official HashiCorp `terraform-style-guide` (`https://github.com/hashicorp/agent-skills`) into gitignored `.gcp-skills/` (`21` total skills with repo-local `gcp-game-tf` & `gcp-game-vpc`), with tag-based dynamic routing (`select_skills_for_tags`) and `gcp-game-tf` single-file / Console-only precedence.
+   - **Why Lean MCP + `SkillToolset` Replaced Terraform MCP**: Dropping `hashicorp/terraform-mcp-server` eliminated Docker Stdio startup overhead and noisy schema-lookup loops; `SkillToolset` (`gcp-game-tf`, `google-cicd-terraform`, `terraform-style-guide`) + `validate_tf_local` (`terraform validate` + `python-hcl2` + `gcp_policy.py`) handles Terraform authoring faster and more reliably.
 3. **Anti-Copy-Paste Session Injection & 5-Phase Grader Lifecycle**:
    - Runtime `session.json` (`GCP_GAME_SESSION_JSON`) uses Jinja2 `StrictUndefined` + lowercase dual entropy (`{{random_name()}}` + `{{random_number(100,999)}}`) so every student gets unique resource names and cannot copy-paste static answers.
    - Stateful 5-phase lifecycle: `test_01_setup.py` → `test_02_ready.py` → `test_03_answer.py` → `test_05_check.py` (pure `google-cloud-*` SDK verification) → `test_06_cleanup.py` (3-stage Terraform-first + idempotent SDK sweep).
@@ -68,7 +71,7 @@ Generated rules and Terraform solution templates (`answer.tf`) are **never store
 1. **Project A — Generator / AI Project (Vertex AI GCP ONLY)**:
    - Enforces `GOOGLE_GENAI_USE_VERTEXAI=TRUE`, `GOOGLE_CLOUD_LOCATION=global`, and ADC / Service Account auth (no AI Studio).
    - **Idea Agent (`ADK_IDEA_MODEL_ID`)**: `gemini-3.8-flash` (`output_schema=GcpTaskConcept`, `output_key="task_concept"`).
-   - **Generator / Fixer / Reviewer (`ADK_*_MODEL_ID`)**: `gemini-4-hydrogen` (`include_contents="none"`).
+   - **Generator / Fixer / Reviewer (`ADK_*_MODEL_ID`)**: `gemini-4-carbon` (`include_contents="none"`).
    - **Embeddings (`ADK_EMBEDDING_MODEL_ID`)**: `gemini-embedding-001` via `google.genai.Client(vertexai=True)` at `us-central1`.
 2. **Project B — Target Sandbox Project (`GCP_TARGET_PROJECT_ID`, `GCP_TARGET_REGION`)**:
    - Uses **Cross-Project IAM + ADC** or **SA Impersonation (`GCP_TARGET_IMPERSONATE_SA`)** with zero Service Account JSON key files.
@@ -106,13 +109,16 @@ cp .env.example .env
 4. **Run Generation, ADK Web UI, or Unit Tests**:
 
 ```bash
+# Sync curated official Google Cloud + HashiCorp skills into .gcp-skills/
+python scripts/sync_google_skills.py
+
 # CLI workflow (includes lightweight FastAPI live dashboard at http://127.0.0.1:8080)
 python workflow.py --count 1
 
 # Google ADK Web UI (live native sub_agent Graph, Traces, State & Events)
 adk web adk_app
 
-# Offline unit test suite
+# Offline unit test suite (71 tests)
 python -m pytest -q
 ```
 
