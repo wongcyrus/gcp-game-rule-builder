@@ -94,13 +94,8 @@ Building **`gcp-game-rule-builder`** to autonomously invent, author, review, and
    - `test_05_check.py`: Verifies actual cloud state via GCP SDKs (`retry_on_gcp_propagation`) rather than trusting local Terraform state.
    - `test_06_cleanup.py`: Runs unconditionally (via Cloud Workflows) using 3-stage Terraform-first teardown + idempotent SDK sweep to protect tight GCP quotas (`5` VPCs, `100` SAs, Firestore DBs).
 
-```mermaid
-flowchart LR
-    S["test_01_setup.py"] --> R["test_02_ready.py"]
-    R --> A["test_03_answer.py (Calibration)"]
-    A --> C["test_05_check.py (Live SDK)"]
-    C --> K["test_06_cleanup.py (Always Runs)"]
-```
+![5-Phase Stateful Grader Lifecycle GCP diagram](https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/diagram_part3_5phase_lifecycle_gcp.jpg)
+<figcaption>5-phase stateful grader lifecycle used identically for 3-mode calibration and live student grading.</figcaption>
 
 ***
 

@@ -164,13 +164,8 @@ for cfg in client.list_uptime_check_configs(request={"parent": parent}):
 | **Reviewer** | `gemini-4-hydrogen` | 4,292 | 0 | 1,402 *(1,200 thoughts)* | `$0.016953` |
 | **Total** | — | **59,867** | **236,020** | **21,417** | **`$0.258780`** |
 
-```mermaid
-flowchart LR
-    I["Idea ($0.036)"] --> E["Embed ($0.00004)"]
-    E --> G["Generator ($0.206)"]
-    G --> R["Reviewer ($0.017)"]
-    R --> T["Total: $0.258780"]
-```
+![Exact single-task generation cost flow GCP diagram totaling $0.258780](https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/diagram_part5_cost_flow_gcp.jpg)
+<figcaption>Exact token & Cloud Billing API cost flow for task 164_uptime_check_create ($0.258780, zero Fixer retries).</figcaption>
 
 ***
 

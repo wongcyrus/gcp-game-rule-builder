@@ -63,13 +63,8 @@ root_agent = GcpRuleBuilderWorkflowAgent(
 
 Instead of wrapping outer `Runner` calls to estimate tokens or letting MCP documentation responses blow up the context window, `agents/logging_middleware.py` attaches three native ADK callbacks onto every `LlmAgent`:
 
-```mermaid
-flowchart TD
-    B["before_tool_callback (budget & safety)"] --> T["MCP / SkillToolset Call"]
-    T --> A["after_tool_callback (offload large docs)"]
-    A --> L["LLM Turn (Vertex AI)"]
-    L --> M["after_model_callback (exact Billing API USD)"]
-```
+![AdkToolGuardMiddleware Execution Pipeline GCP diagram](https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/diagram_part4_adk_callbacks_gcp.jpg)
+<figcaption>Three native Google ADK callbacks wrapping MCP/SkillToolset execution and Vertex AI model turns.</figcaption>
 
 ![Google ADK Native Sub-Agent & Middleware Lifecycle](https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/adk_middleware_lifecycle.jpg)
 <figcaption>Native ADK callback sequence inside GcpRuleBuilderWorkflowAgent.</figcaption>
