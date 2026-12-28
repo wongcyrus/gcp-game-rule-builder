@@ -2,10 +2,12 @@
 title: "Part 4: Inside Google ADK — Native SkillToolset, Multi-Agent Streaming, FinOps & Lean MCP"
 published: false
 description: "How we wired BaseAgent sub_agents for ADK Web UI, native ADK SkillToolset (LAZY disclosure), after_model_callback FinOps, Lean MCP payload offloading, and fixed 7 real-world GCP/ADK bugs."
-tags: gcp, googleadk, gemini, aiagents
+tags: gcp, googleadk, gemini, gde
 series: "GCP Pocket Monster RPG & Autonomous Google ADK Lab Generator"
 cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/cover_part2_gde.jpg
 ---
+
+<!-- Dev.to Publishing Note: Select the "Google Developer Experts" organization before publishing. -->
 
 > **Series Overview**:
 > - **Part 1**: *Learn Google Cloud by Playing a Pocket Monster RPG* — the gamified learning experience, 6 GCP regions, 36 interactive service pylons, 4-trial capture battles, on-device Gemma 4 AI Tutor, and classroom Exam Mode.
@@ -14,7 +16,16 @@ cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/m
 > - **Part 4 (this post)**: *Inside Google ADK* — `BaseAgent` multi-agent graph streaming, native `SkillToolset` (`21` skills), `after_model_callback` FinOps, and Lean MCP (zero Terraform Docker).
 > - **Part 5**: *One Complete `$0.26` Cycle End-to-End* — real prompts, all 16 output artifacts, and live `SkillToolset` benchmarks.
 
----
+## TL;DR
+
+- **Official ADK multi-agent pattern:** `GcpRuleBuilderWorkflowAgent(BaseAgent)` executes real `sub_agents` via `sub_agent.run_async(sub_ctx)` with `include_contents="none"` and Pydantic `output_key` state passing.
+- **3 native lifecycle callbacks:** `AdkToolGuardMiddleware` enforces pre-write tool caps (`before_tool_callback`), offloads huge doc payloads (`after_tool_callback`), and logs exact Billing API token costs (`after_model_callback`).
+- **Lean MCP + 21 `LAZY` ADK Skills:** Dropped Docker Terraform MCP overhead in favor of Google Developer Knowledge MCP, scoped Filesystem MCP, and read-only `SkillToolset`.
+
+![TL;DR Infographic summarizing AdkToolGuardMiddleware callbacks, Lean MCP with 21 LAZY ADK Skills, and key production bug fixes](https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/tldr_part4_google_adk.jpg)
+<figcaption>Part 4 at a glance — ADK middleware callbacks, SkillToolset architecture, and real bug fixes.</figcaption>
+
+***
 
 ## 1. Official Google ADK Multi-Agent Design: `BaseAgent` + `sub_agents` + `run_async(ctx)`
 
@@ -46,13 +57,22 @@ root_agent = GcpRuleBuilderWorkflowAgent(
 )
 ```
 
----
+***
 
 ## 2. Lifecycle Middleware (`AdkToolGuardMiddleware`)
 
 Instead of wrapping outer `Runner` calls to estimate tokens or letting MCP documentation responses blow up the context window, `agents/logging_middleware.py` attaches three native ADK callbacks onto every `LlmAgent`:
 
+```mermaid
+flowchart TD
+    B["before_tool_callback (budget & safety)"] --> T["MCP / SkillToolset Call"]
+    T --> A["after_tool_callback (offload large docs)"]
+    A --> L["LLM Turn (Vertex AI)"]
+    L --> M["after_model_callback (exact Billing API USD)"]
+```
+
 ![Google ADK Native Sub-Agent & Middleware Lifecycle](https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/adk_middleware_lifecycle.jpg)
+<figcaption>Native ADK callback sequence inside GcpRuleBuilderWorkflowAgent.</figcaption>
 
 - **Lossless Cost Accounting (`after_model_callback`)**: Captures every LLM turn's `usage_metadata` (`input_tokens`, `cache_read_tokens`, `output_tokens`, `thoughts_tokens`) and computes exact USD spend using live prices from the **Google Cloud Billing Catalog API** (`services/C7E2-9256-1C43`, `strict=True`).
 - **Context-Window Protection (`after_tool_callback`)**: Tools in `_DOC_OFFLOAD_TOOLS` (`search_documents`, `get_documents`, `answer_query`) have large outputs offloaded so the model doesn't re-pay input tokens for raw Markdown on subsequent turns, while `list_skills`, `load_skill`, and `load_skill_resource` stay inline and `run_skill_script` is explicitly blocked in `before_tool_callback`.
@@ -104,7 +124,7 @@ Instead, we paired **Lean MCP** with **Native Google ADK `SkillToolset`** (`goog
 2. **Filesystem MCP (`@modelcontextprotocol/server-filesystem`)**: Scopes file authoring strictly to the target rule repository root (`PATHS.tests_root.parent`).
 3. **Native ADK `SkillToolset` (`21` Skills, `SkillDiscoveryMode.LAZY`)**: `scripts/sync_google_skills.py` syncs `18` curated official Google Cloud skills (`github.com/google/skills`) + official HashiCorp `terraform-style-guide` (`github.com/hashicorp/agent-skills`) into `.gcp-skills/`, alongside repo-local `gcp-game-tf` and `gcp-game-vpc`. `SkillToolset` loads skills on demand (`tool_filter=["list_skills", "load_skill", "load_skill_resource"]`) with `run_skill_script` double-blocked in both `tool_filter` and `AdkToolGuardMiddleware.before_tool_callback`. Repo-local `gcp-game-tf` rules always take precedence (Console-only `instruction.md`, single-file Terraform fixtures, pure Python `google-cloud-*` `test_05_check.py`), and `validate_tf_local` (`terraform validate` + `python-hcl2` + `gcp_policy.py`) verifies HCL locally with zero Docker containers.
 
----
+***
 
 ## 3. GCP Single-Project Safety & Authentication Design
 
@@ -116,7 +136,7 @@ Instead, we paired **Lean MCP** with **Native Google ADK `SkillToolset`** (`goog
 | **Single-Project Policy** | `agents/gcp_policy.py` bans `google_project_iam_policy`, `google_project_iam_binding`, Cloud KMS keyrings, and locked retention; enforces `force_destroy = true`, `delete_contents_on_destroy = true`, `deletion_protection = false` |
 | **Google Docs MCP Auth** | Passes `"X-Goog-User-Project": ADK_CONFIG.project_id` header alongside Bearer ADC token |
 
----
+***
 
 ## 4. Engineering Chronicle: 7 Real Bugs Hit & Fixed
 
@@ -128,12 +148,13 @@ Instead, we paired **Lean MCP** with **Native Google ADK `SkillToolset`** (`goog
 6. **Google Developer Knowledge MCP `403 Forbidden`**: Calls to `https://developerknowledge.googleapis.com/mcp` returned `403` until `_resolve_google_docs_headers()` (`agents/mcp_tools.py`) added `"X-Goog-User-Project": ADK_CONFIG.project_id`.
 7. **Idea JSON Parsing Hardening & Cloud NAT Policy**: Hardened `_parse_concept_from_text()` (`workflow/idea_generator.py`) with `json.JSONDecoder().raw_decode()` and added `google_compute_router_nat` to `SLOW_ADVANCED_ONLY_RESOURCE_TYPES`.
 
----
+***
 
-## Repositories & Up Next in Part 3
+## Repositories & Up Next in Part 5
 - **Generator Repo**: [`wongcyrus/gcp-game-rule-builder`](https://github.com/wongcyrus/gcp-game-rule-builder)
 - **Public Sample Runtime**: [`wongcyrus/gcp-game-rule-sample`](https://github.com/wongcyrus/gcp-game-rule-sample)
+- **Live Game Demo**: [Catching Pidgey with Gemma 4 & Cloud Workflows (YouTube)](https://youtu.be/cOU2Y6K7hd4)
 
-In **Part 3**, we walk through one complete `$0.258780` cycle (`164_uptime_check_create`) with the real prompts, all 16 output files, 3-mode `pytest` transcripts, and our `19/19` + `80.0%` zero-shot benchmarks.
+In **Part 5**, we walk through one complete `$0.258780` cycle (`164_uptime_check_create`) with the real prompts, all 16 output files, 3-mode `pytest` transcripts, and our `19/19` + `80.0%` zero-shot benchmarks.
 
 #gde #GoogleDeveloperExperts

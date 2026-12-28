@@ -2,10 +2,12 @@
 title: "Part 3: Why We Built a 4-Loop GCP Learning Exercise Generator (Architecture, Sessions & 5-Phase Lifecycle)"
 published: false
 description: "Why autonomous cloud lab generation needs 4-loop progressive gating, a 4-repo security boundary, fresh ADK sessions, Cross-Project IAM + ADC, and a 5-phase stateful grader lifecycle."
-tags: gcp, googleadk, terraform, aiagents
+tags: gcp, googleadk, terraform, gde
 series: "GCP Pocket Monster RPG & Autonomous Google ADK Lab Generator"
 cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/cover_gde.jpg
 ---
+
+<!-- Dev.to Publishing Note: Select the "Google Developer Experts" organization before publishing. -->
 
 {% youtube n1mRNGnTh4w %}
 
@@ -16,9 +18,18 @@ cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/m
 > - **Part 4**: *Inside Google ADK* — `BaseAgent` multi-agent graph streaming, native `SkillToolset` (`21` skills), `after_model_callback` FinOps, and Lean MCP (zero Terraform Docker).
 > - **Part 5**: *One Complete `$0.26` Cycle End-to-End* — real prompts, all 16 output artifacts, and live `SkillToolset` benchmarks.
 
+## TL;DR
+
+- **4-Loop Engineering beats single-shot LLM authoring:** Idea/Novelty → Authoring + `$0` local checks → isolated Fairness Judge → 3-mode live `pytest` calibration + Fixer memory (`52.6% → 80.0%` zero-shot pass rate).
+- **4-repo security boundary:** Generator, public sample tasks, private assignment packs, and grader runtime stay strictly isolated so students can never inspect `answer.tf`.
+- **Fresh ADK sessions + zero-key grading:** Each agent role starts a clean `InMemorySessionService` run while runtime `session.json` randomizes every student resource name.
+
+![TL;DR Infographic showing 4-loop progressive gating, 4 isolated repos, ADC zero-key auth, fresh ADK sessions, and 5-phase grader lifecycle](https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/tldr_part3_4loop_generator.jpg)
+<figcaption>Part 3 at a glance — 4-loop pipeline, novelty gates, and live calibration gains.</figcaption>
+
 In Parts 1–2, we explored GCP Pocket Monster RPG and its durable serverless grader — here is how `gcp-game-rule-builder` autonomously creates and live-verifies those GCP tasks at scale.
 
----
+***
 
 ## The Problem: Why Manual GCP Lab Authoring Doesn't Scale
 
@@ -28,7 +39,7 @@ In the past, creating hands-on Google Cloud learning exercises was a completely 
 
 By combining **Google ADK** multi-agent orchestration (`gemini-4-carbon` for authoring/review and `gemini-3.8-flash` for ideation), **Native ADK `SkillToolset`** (`21` curated Google Cloud & HashiCorp skills), and **Lean MCP** (**Google Developer Knowledge MCP** + **Filesystem MCP**, zero Docker/Terraform MCP overhead), **`gcp-game-rule-builder`** applies **Loop Engineering** to automate that entire lifecycle while grounding every exercise against the latest official GCP docs and live cloud verification.
 
----
+***
 
 ## What Is Loop Engineering & How Does It Help?
 
@@ -57,7 +68,7 @@ Instead of trusting a single LLM pass, **4-Loop Engineering** stacks progressive
    - **Vertex AI `gemini-embedding-001` cosine similarity** (`< 0.85` at `us-central1`, calibrated so distinct features on the same GCP service at `0.70–0.78` pass while near-duplicates are rejected)
 4. **Terraform HCL Fingerprinting (`extract_tf_fingerprint`)**: On pass, `TaskIdeasMemory.record_success()` extracts the actual `google_*` resource types from `answer.tf` / `setup.tf` so curriculum tracking reflects real provisioned GCP resources.
 
----
+***
 
 ## 1. Why This Design? (5 Core Architectural Decisions)
 
@@ -83,7 +94,15 @@ Building **`gcp-game-rule-builder`** to autonomously invent, author, review, and
    - `test_05_check.py`: Verifies actual cloud state via GCP SDKs (`retry_on_gcp_propagation`) rather than trusting local Terraform state.
    - `test_06_cleanup.py`: Runs unconditionally (via Cloud Workflows) using 3-stage Terraform-first teardown + idempotent SDK sweep to protect tight GCP quotas (`5` VPCs, `100` SAs, Firestore DBs).
 
----
+```mermaid
+flowchart LR
+    S["test_01_setup.py"] --> R["test_02_ready.py"]
+    R --> A["test_03_answer.py (Calibration)"]
+    A --> C["test_05_check.py (Live SDK)"]
+    C --> K["test_06_cleanup.py (Always Runs)"]
+```
+
+***
 
 ## 2. Architecture Diagram: 4-Loop Pipeline & ADK `BaseAgent` Graph
 
@@ -91,7 +110,7 @@ In `adk_app/gcp_rule_builder/agent.py`, `GcpRuleBuilderWorkflowAgent` subclasses
 
 ![GcpRuleBuilderWorkflowAgent — 4-Loop Google ADK Architecture](https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/arch_4loop_adk.jpg)
 
----
+***
 
 ## 3. Key Runtime Source Code (`conftest.py`: Zero-Key Auth & Randomized Session)
 
@@ -141,12 +160,13 @@ def _make_random_helpers(seed: str) -> tuple[Any, Any]:
         return rng.randint(int(low), int(high))
 ```
 
----
+***
 
-## Repositories & Up Next in Part 2
+## Repositories & Up Next in Part 4
 - **Generator Repo**: [`wongcyrus/gcp-game-rule-builder`](https://github.com/wongcyrus/gcp-game-rule-builder)
 - **Public Sample Runtime**: [`wongcyrus/gcp-game-rule-sample`](https://github.com/wongcyrus/gcp-game-rule-sample)
+- **Live Game Demo**: [Catching Pidgey with Gemma 4 & Cloud Workflows (YouTube)](https://youtu.be/cOU2Y6K7hd4)
 
-In **Part 2**, we open the hood on Google ADK: how `AdkToolGuardMiddleware` implements `before_tool_callback`, `after_tool_callback`, and `after_model_callback`, plus the real bugs we hit (`{{var}}` collisions, silent `$0.0000` Reviewer costs, `006_firestore_ttl_create` `ABANDON` leaks, and Developer Knowledge MCP `403`s).
+In **Part 4**, we open the hood on Google ADK: how `AdkToolGuardMiddleware` implements `before_tool_callback`, `after_tool_callback`, and `after_model_callback`, plus the 7 real bugs we hit and fixed.
 
 #gde #GoogleDeveloperExperts

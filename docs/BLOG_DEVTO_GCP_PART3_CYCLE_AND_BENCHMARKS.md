@@ -2,10 +2,12 @@
 title: "Part 5: One Complete $0.26 Cycle End-to-End — Real Prompts, 16 Output Artifacts & Live Benchmarks"
 published: false
 description: "Complete trace of task 164_uptime_check_create ($0.258780, zero Fixer retries): system prompts, all 16 generated files, 3-mode pytest outputs, and $10 vs $2 benchmark results."
-tags: gcp, terraform, testing, aiagents
+tags: gcp, terraform, testing, gde
 series: "GCP Pocket Monster RPG & Autonomous Google ADK Lab Generator"
 cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/cover_part3_gde.jpg
 ---
+
+<!-- Dev.to Publishing Note: Select the "Google Developer Experts" organization before publishing. -->
 
 > **Series Overview**:
 > - **Part 1**: *Learn Google Cloud by Playing a Pocket Monster RPG* — the gamified learning experience, 6 GCP regions, 36 interactive service pylons, 4-trial capture battles, on-device Gemma 4 AI Tutor, and classroom Exam Mode.
@@ -14,7 +16,16 @@ cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/m
 > - **Part 4**: *Inside Google ADK* — `BaseAgent` multi-agent graph streaming, native `SkillToolset` (`21` skills), `after_model_callback` FinOps, and Lean MCP (zero Terraform Docker).
 > - **Part 5 (this post)**: *One Complete `$0.26` Cycle End-to-End* — real prompts, all 16 output artifacts, and live `SkillToolset` benchmarks.
 
----
+## TL;DR
+
+- **`$0.258780` for one live-verified task (`164_uptime_check_create`):** Zero Fixer retries, 16 coordinated artifacts, and full 3-mode live `pytest` verification (`full` PASS, `skip` FAIL, `wrong` FAIL).
+- **Proven sweep reliability:** `19/19` (`100%`) tasks passed independent 2-mode sweeps (`$8.80` total); post-fix zero-shot accuracy jumped from **`52.6% → 80.0%`** (`$0.3681 / task`).
+- **End-to-end course economics:** Build 50 tasks once for `~$13–$16`, then run 100 active students for `~$15.15 / mo` (`~$0.15 / student`).
+
+![TL;DR Infographic showing exact $0.258780 cost breakdown, 19/19 sweep benchmarks, 80% zero-shot rate, and 100-student economics](https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/tldr_part5_cycle_benchmarks.jpg)
+<figcaption>Part 5 at a glance — single-task token breakdown, sweep results, and classroom FinOps.</figcaption>
+
+***
 
 ## 1. Loop 1: `IDEA_AGENT_INSTRUCTIONS` + `GcpTaskConcept` Output
 
@@ -35,7 +46,7 @@ with three difficulty variations (BEGINNER, INTERMEDIATE, ADVANCED) for a Google
 - **User Prompt Steering (`workflow/idea_generator.py`)**: Injects covered services, underrepresented `CURRICULUM_SERVICES` (`monitoring`, `iam`, `storage`), `task_ideas_memory.json`, and archetype balance (`create` / `modify` / `debug`).
 - **Selected Output**: `164_uptime_check_create` (`BEGINNER`, `create`, `10 min`, `20 marks`), verified novel by `gemini-embedding-001` (`cosine < 0.85`).
 
----
+***
 
 ## 2. Loop 2: Complete 16-File Task Bundle (`164_uptime_check_create`)
 
@@ -121,7 +132,7 @@ for cfg in client.list_uptime_check_configs(request={"parent": parent}):
 }
 ```
 
----
+***
 
 ## 3. Loop 3 & Loop 4: Fairness Review + 3-Mode Live `pytest` + Token Breakdown
 
@@ -153,7 +164,15 @@ for cfg in client.list_uptime_check_configs(request={"parent": parent}):
 | **Reviewer** | `gemini-4-hydrogen` | 4,292 | 0 | 1,402 *(1,200 thoughts)* | `$0.016953` |
 | **Total** | — | **59,867** | **236,020** | **21,417** | **`$0.258780`** |
 
----
+```mermaid
+flowchart LR
+    I["Idea ($0.036)"] --> E["Embed ($0.00004)"]
+    E --> G["Generator ($0.206)"]
+    G --> R["Reviewer ($0.017)"]
+    R --> T["Total: $0.258780"]
+```
+
+***
 
 ## 4. Intermediate Output Proof: How Loops Catch & Fix Real Defects
 
@@ -206,7 +225,7 @@ tests/sample/101_pubsub_schema_create/test_06_cleanup.py::test_cleanup PASSED
 ============================= 5 passed in 54.64s ==============================
 ```
 
----
+***
 
 ## 5. Benchmark Results: `$10` Sweep vs. `$2` Post-Fix Trace
 
@@ -226,11 +245,12 @@ Combining the **offline curriculum generator** (Parts 3–5) with the **serverle
 - **Build 50 live-verified GCP tasks once:** `~$13–$16` one-time (`~$0.26–$0.31/task`, or `~$0.13–$0.16` per student).
 - **Run 100 active students (`2,000` live lab runs/month) with on-device Gemma 4 AI Tutor:** `~$15.15/month` with GCP free tier (`~$21.30/month` pure pay-as-you-go), or **`~$0.15–$0.21` per student/month** (full breakdown in Part 2 & `gcp-pocket-rpg/docs/RUNNING_COST_100_STUDENTS.md`).
 
----
+***
 
 ## Try It Yourself (Repositories)
 - **Generator & ADK Agents**: [`wongcyrus/gcp-game-rule-builder`](https://github.com/wongcyrus/gcp-game-rule-builder)
 - **Sample Grader Runtime & Tasks**: [`wongcyrus/gcp-game-rule-sample`](https://github.com/wongcyrus/gcp-game-rule-sample)
 - **Live ADK Web UI Demo**: [YouTube (`n1mRNGnTh4w`)](https://youtu.be/n1mRNGnTh4w)
+- **Live Game Demo**: [Catching Pidgey with Gemma 4 & Cloud Workflows (YouTube)](https://youtu.be/cOU2Y6K7hd4)
 
 #gde #GoogleDeveloperExperts
