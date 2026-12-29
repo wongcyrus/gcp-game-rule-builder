@@ -1,4 +1,17 @@
 project_a_id = "your-ai-project-id"
 project_b_id = "your-sandbox-project-id"
-# Optional: grant additive roles/editor on Project B to a grader service account or user
+
+# Set create_project_b = true (with billing_account) to create a brand-new sandbox project from scratch:
+# create_project_b = true
+# billing_account  = "000000-000000-000000"
+
+# Pre-enables all 17 core GCP lab APIs on Project B so task generation & verification never wait on cold API activation:
+enable_all_sandbox_apis = true
+
+# Optional: grant additive roles/editor + roles/resourcemanager.projectIamAdmin on Project B
 # grader_member = "serviceAccount:gcp-game-grader@your-ai-project-id.iam.gserviceaccount.com"
+# grant_project_b_iam_admin = true
+
+# Optional: pre-initialize the (default) Firestore Native database in Project B
+# init_firestore_default_db = false
+# firestore_location        = "nam5"
