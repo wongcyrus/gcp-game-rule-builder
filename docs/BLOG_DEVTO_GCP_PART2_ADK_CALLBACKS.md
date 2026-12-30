@@ -115,7 +115,7 @@ Because GCP services and `hashicorp/google` Terraform schemas evolve continuousl
 
 Instead, we paired **Lean MCP** with **Native Google ADK `SkillToolset`** (`google-adk 2.17.1`):
 
-1. **Google Developer Knowledge MCP (`https://developerknowledge.googleapis.com/mcp`)**: Exposes `search_documents`, `get_documents`, and `answer_query` over Streamable HTTP (with ADC Bearer + `X-Goog-User-Project`), grounding student guides and `google-cloud-*` SDK assertions in live official GCP docs.
+1. **Google Developer Knowledge MCP (`https://developerknowledge.googleapis.com/mcp`)**: Exposes `search_documents`, `get_documents`, and `answer_query` over Streamable HTTP (with auto-refreshing ADC Bearer via `header_provider` + `X-Goog-User-Project`), grounding student guides and `google-cloud-*` SDK assertions in live official GCP docs.
 2. **Filesystem MCP (`@modelcontextprotocol/server-filesystem`)**: Scopes file authoring strictly to the target rule repository root (`PATHS.tests_root.parent`).
 3. **Native ADK `SkillToolset` (`21` Skills, `SkillDiscoveryMode.LAZY`)**: `scripts/sync_google_skills.py` syncs `18` curated official Google Cloud skills (`github.com/google/skills`) + official HashiCorp `terraform-style-guide` (`github.com/hashicorp/agent-skills`) into `.gcp-skills/`, alongside repo-local `gcp-game-tf` and `gcp-game-vpc`. `SkillToolset` loads skills on demand (`tool_filter=["list_skills", "load_skill", "load_skill_resource"]`) with `run_skill_script` double-blocked in both `tool_filter` and `AdkToolGuardMiddleware.before_tool_callback`. Repo-local `gcp-game-tf` rules always take precedence (Console-only `instruction.md`, single-file Terraform fixtures, pure Python `google-cloud-*` `test_05_check.py`), and `validate_tf_local` (`terraform validate` + `python-hcl2` + `gcp_policy.py`) verifies HCL locally with zero Docker containers.
 
@@ -129,11 +129,11 @@ Instead, we paired **Lean MCP** with **Native Google ADK `SkillToolset`** (`goog
 | **Grader Auth** | **Cross-Project IAM + ADC** or **SA Impersonation (`GCP_TARGET_IMPERSONATE_SA`)** — zero Service Account JSON key files |
 | **API Activation** | `google_project_service` inside `setup.tf` with `disable_on_destroy = false` & `disable_dependent_services = false` |
 | **Single-Project Policy** | `agents/gcp_policy.py` bans `google_project_iam_policy`, `google_project_iam_binding`, Cloud KMS keyrings, and locked retention; enforces `force_destroy = true`, `delete_contents_on_destroy = true`, `deletion_protection = false` |
-| **Google Docs MCP Auth** | Passes `"X-Goog-User-Project": ADK_CONFIG.project_id` header alongside Bearer ADC token |
+| **Google Docs MCP Auth** | Passes `"X-Goog-User-Project": ADK_CONFIG.project_id` alongside an auto-refreshing Bearer ADC token via `McpToolset(header_provider=...)` |
 
 ***
 
-## 4. Engineering Chronicle: 7 Real Bugs Hit & Fixed
+## 4. Engineering Chronicle: 8 Real Bugs Hit & Fixed
 
 1. **ADK Jinja2 `{{var}}` Collision & Pydantic v2 `extra="forbid"`**: Passing Jinja2 student placeholders (`{{project_id}}`) in `LlmAgent(instruction=...)` caused ADK to treat `{{...}}` as session-state template variables, while attaching `tool_guard` to `LlmAgent` failed under Pydantic v2. **Fix**: Wrapped `instruction=lambda _ctx: ...` in a callable and used `object.__setattr__`.
 2. **Vertex AI Model Routing & Embedding Calibration**: `gemini-embedding-001` failed on `global`, and `cosine_threshold=0.70` rejected distinct GCP services (`0.70–0.78`). **Fix**: Routed `Idea` to `gemini-3.8-flash`, `Generator`/`Fixer`/`Reviewer` to `gemini-4-carbon` (`global`), `VertexEmbedder` to `us-central1`, and raised `cosine_threshold` to `0.85`.
@@ -142,6 +142,7 @@ Instead, we paired **Lean MCP** with **Native Google ADK `SkillToolset`** (`goog
 5. **Silent Reviewer Costs (`$0.0000`) & Live Billing SKUs**: `_run_adk_reviewer_async()` returned a plain `dict` that `extract_detailed_usage()` didn't unpack, hiding Reviewer costs during our `$10` sweep, while Billing SKU matching needed strict filtering. **Fix**: Wired `after_model_callback` onto all 4 `LlmAgent`s and added `strict=True` SKU filtering (excluding `Storage`/`Batch`/`Flex`/`Offpeak`/`Priority`/`Cyber`/`CodeMender`).
 6. **Google Developer Knowledge MCP `403 Forbidden`**: Calls to `https://developerknowledge.googleapis.com/mcp` returned `403` until `_resolve_google_docs_headers()` (`agents/mcp_tools.py`) added `"X-Goog-User-Project": ADK_CONFIG.project_id`.
 7. **Idea JSON Parsing Hardening & Cloud NAT Policy**: Hardened `_parse_concept_from_text()` (`workflow/idea_generator.py`) with `json.JSONDecoder().raw_decode()` and added `google_compute_router_nat` to `SLOW_ADVANCED_ONLY_RESOURCE_TYPES`.
+8. **Google Developer Knowledge MCP `401 Unauthorized` After ~1 Hour**: During a long-running multi-hour `$100` private task sweep, `https://developerknowledge.googleapis.com/mcp` began returning `401 Unauthorized` roughly an hour after startup because `create_google_docs_mcp_toolset()` (`agents/mcp_tools.py`) evaluated `_resolve_google_docs_headers()` only once when constructing `StreamableHTTPConnectionParams`. **Fix (`2b4362d`)**: Switched ADC authentication to `McpToolset(header_provider=_dynamic_headers)` so Bearer tokens refresh automatically before expiring, added regression test `test_create_google_docs_mcp_toolset_uses_dynamic_header_provider_for_adc` (`unit_tests/test_mcp_tools.py`), and verified **0** `401`/`McpError` failures across 11+ continuous hours.
 
 ***
 
