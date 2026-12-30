@@ -34,11 +34,11 @@ logger = logging.getLogger(__name__)
 _VALID_ARCHETYPES: tuple[str, ...] = ("create", "modify", "debug")
 
 _TOPIC_SYNONYMS: dict[str, tuple[str, ...]] = {
-    "gcs": ("gcs", "cloud storage", "storage", "bucket", "storage bucket"),
-    "storage": ("gcs", "cloud storage", "storage", "bucket", "storage bucket"),
+    "gcs": ("gcs", "cloud storage", "storage bucket", "gcs bucket"),
+    "storage": ("gcs", "cloud storage", "storage bucket", "gcs bucket"),
     "pubsub": ("pubsub", "pub/sub", "pub-sub", "topic", "subscription", "dead-letter", "dlq"),
     "dlq": ("dlq", "dead-letter", "dead letter"),
-    "run": ("cloud run", "cloudrun", "cloud_run", "run", "revision", "service"),
+    "run": ("cloud run", "cloudrun", "cloud_run", "cloud run service", "cloud run job"),
     "cloudfunctions": ("cloud functions", "cloudfunctions", "cloud function", "gcf", "gen 2"),
     "firestore": ("firestore", "cloud firestore", "native mode", "collection"),
     "secretmanager": ("secret manager", "secretmanager", "secret-manager", "secret"),
@@ -46,7 +46,7 @@ _TOPIC_SYNONYMS: dict[str, tuple[str, ...]] = {
     "eventarc": ("eventarc", "eventarc trigger", "trigger"),
     "logging": ("cloud logging", "logging", "log sink", "log router", "log metric"),
     "monitoring": ("cloud monitoring", "monitoring", "alert policy", "uptime check"),
-    "vpc": ("vpc", "subnet", "subnetwork", "firewall", "route", "custom vpc"),
+    "vpc": ("vpc", "subnet", "subnetwork", "firewall", "vpc route", "custom vpc"),
     "subnet": ("subnet", "subnetwork", "subnets", "vpc"),
     "firewall": ("firewall", "firewall rule", "vpc firewall", "ingress", "egress"),
     "iam": ("iam", "service account", "service-account", "custom role", "iam member"),
@@ -142,8 +142,23 @@ def _candidate_search_blob(candidate: GcpTaskConcept) -> str:
     return " ".join(chunks).lower()
 
 
+def _candidate_primary_blob(candidate: GcpTaskConcept) -> str:
+    """Narrow search blob (concept, tags, primary task_id & title) for hard-avoid service checks."""
+    chunks: list[str] = [
+        str(candidate.concept or ""),
+        " ".join(str(t) for t in (candidate.tags or [])),
+    ]
+    for var in (candidate.variations or [])[:1]:
+        chunks.append(str(getattr(var, "task_id", "") or ""))
+        chunks.append(str(getattr(var, "title", "") or ""))
+    return " ".join(chunks).lower()
+
+
 def _term_matches_blob(term: str, blob: str) -> bool:
-    for variant in _expand_topic_terms(term):
+    norm = re.sub(r"\s+", " ", term.strip().lower())
+    # Use strict curated synonyms when available so generic English tokens like "run"/"storage"/"route" never false-match.
+    variants = _TOPIC_SYNONYMS.get(norm) or _expand_topic_terms(term)
+    for variant in variants:
         if re.search(rf"(?<![a-z0-9]){re.escape(variant)}(?![a-z0-9])", blob):
             return True
     return False
@@ -648,14 +663,15 @@ async def generate_task_idea(
                 )
             continue
 
+        primary_blob = _candidate_primary_blob(candidate)
         if (
             hard_avoid_services
             and not clean_services
             and not clean_direction
             and attempt < max_attempts
-            and any(_term_matches_blob(svc, cand_blob) for svc in hard_avoid_services)
+            and any(_term_matches_blob(svc, primary_blob) for svc in hard_avoid_services)
         ):
-            matched_dep = [svc for svc in hard_avoid_services if _term_matches_blob(svc, cand_blob)]
+            matched_dep = [svc for svc in hard_avoid_services if _term_matches_blob(svc, primary_blob)]
             last_reason = (
                 f"service(s) {', '.join(matched_dep)} already attempted/failed in this run; "
                 "rotate to a different GCP curriculum service"
