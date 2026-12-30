@@ -13,6 +13,7 @@ import uuid
 
 from pydantic import ValidationError
 
+from agents.gcp_curriculum_planner_agent import CurriculumSlot
 from agents.gcp_task_idea_agent import (
     GcpTaskConcept,
     TaskIdeasMemory,
@@ -60,6 +61,9 @@ _TOPIC_SYNONYMS: dict[str, tuple[str, ...]] = {
     "bigquery": ("bigquery", "bq", "dataset", "table"),
     "cloudtasks": ("cloud tasks", "cloudtasks", "task queue", "queue"),
     "workflows": ("workflows", "cloud workflows", "workflow"),
+    "compute": ("compute engine", "cloud armor", "security policy", "instance template", "health check", "url map", "backend service"),
+    "dns": ("cloud dns", "dns managed zone", "private dns", "dns record", "dns policy"),
+    "cloudbuild": ("cloud build", "cloudbuild", "build trigger"),
 }
 
 _DIRECTION_STOPWORDS: frozenset[str] = frozenset(
@@ -265,6 +269,99 @@ def _compute_archetype_coverage(
                 seen_dirs.add(tdir)
                 counts[_infer_task_dir_archetype(tdir)] += 1
     return counts
+
+
+def compute_archetype_coverage(
+    generated_ideas: dict[str, dict[str, Any]],
+    extra_task_roots: tuple[Path, ...] = (),
+) -> dict[str, int]:
+    """Count existing task variations across 'create', 'modify', and 'debug' archetypes."""
+    return _compute_archetype_coverage(generated_ideas, extra_task_roots)
+
+
+def compute_next_archetype_batch(
+    archetype_counts: dict[str, int],
+    *,
+    batch_size: int = 5,
+    forced_task_type: str | None = None,
+) -> list[str]:
+    """Compute a balanced sequence of `batch_size` task_types starting from current counts."""
+    clean_forced = (forced_task_type or "").strip().lower() or None
+    if clean_forced is not None:
+        if clean_forced not in _VALID_ARCHETYPES:
+            raise ValueError(
+                f"Invalid forced_task_type={forced_task_type!r}; expected one of {_VALID_ARCHETYPES}."
+            )
+        return [clean_forced] * max(1, batch_size)
+    sim = {k: int(archetype_counts.get(k, 0)) for k in _VALID_ARCHETYPES}
+    plan: list[str] = []
+    for _ in range(max(1, batch_size)):
+        next_type = min(_VALID_ARCHETYPES, key=lambda k: (sim[k], _VALID_ARCHETYPES.index(k)))
+        plan.append(next_type)
+        sim[next_type] += 1
+    return plan
+
+
+def _next_available_task_num(used_ids: set[str]) -> int:
+    max_num = 0
+    for tid in used_ids:
+        m = re.match(r"^(\d+)_", str(tid).strip())
+        if m:
+            num = int(m.group(1))
+            if num > max_num:
+                max_num = num
+    return max_num + 1
+
+
+def _entry_matches_services(entry: dict[str, Any], target_services: set[str]) -> bool:
+    if not target_services:
+        return False
+    svcs = {str(s).strip().lower() for s in (entry.get("gcp_services") or []) if str(s).strip()}
+    if svcs & target_services:
+        return True
+    tags = {str(t).strip().lower().replace("-", "").replace("_", "") for t in (entry.get("tags") or [])}
+    return bool(tags & target_services)
+
+
+def _format_scoped_avoid_section(
+    avoid_entries: dict[str, dict[str, Any]],
+    *,
+    scoped_services: set[str],
+    compact_threshold: int = 35,
+) -> str:
+    """Keep full detail only for target service(s) and compact title-only index for all other tasks."""
+    if not avoid_entries:
+        return ""
+    if len(avoid_entries) <= compact_threshold or not scoped_services:
+        return (
+            "\n\nDo NOT suggest or paraphrase these previously covered or permanently failed concepts:\n"
+            + "\n".join(_format_avoid_summary(k, v) for k, v in avoid_entries.items())
+        )
+
+    detailed_lines: list[str] = []
+    other_titles: list[str] = []
+    for key, entry in avoid_entries.items():
+        if not isinstance(entry, dict):
+            continue
+        if _entry_matches_services(entry, scoped_services):
+            detailed_lines.append(_format_avoid_summary(key, entry))
+        else:
+            other_titles.append(str(entry.get("concept") or key).strip())
+
+    parts: list[str] = []
+    if detailed_lines:
+        svc_label = ", ".join(sorted(scoped_services))
+        parts.append(
+            f"\n\nExisting covered/failed concepts for target service(s) [{svc_label}] "
+            "(DO NOT duplicate or paraphrase any of these features/resources):\n"
+            + "\n".join(detailed_lines)
+        )
+    if other_titles:
+        parts.append(
+            "\n\nOther already-covered concept titles across the campus (DO NOT duplicate):\n"
+            + " | ".join(sorted(set(other_titles)))
+        )
+    return "".join(parts)
 
 
 def _format_avoid_summary(key: str, entry: dict[str, Any]) -> str:
@@ -501,6 +598,7 @@ async def generate_task_idea(
     embedder: Any | None = None,
     novelty_judge_agent: Any | None = None,
     novelty_judge_model_id: str = "",
+    curriculum_slot: CurriculumSlot | None = None,
     used_task_ids: set[str] | None = None,
     extra_task_roots: tuple[Path, ...] = (),
     usage_tracker: Any | None = None,
@@ -547,8 +645,14 @@ async def generate_task_idea(
         target_archetype = clean_forced_type
     else:
         eligible_types = sorted(k for k, v in archetype_counts.items() if v <= min_arch_count)
-        target_archetype = eligible_types[0]
+        if curriculum_slot is not None and (
+            curriculum_slot.task_type in eligible_types or (max_arch_count - min_arch_count) < 2
+        ):
+            target_archetype = curriculum_slot.task_type
+        else:
+            target_archetype = eligible_types[0]
     combined_used_ids = set(used_task_ids or set()) | idea_memory.all_used_task_ids()
+    next_id_num = _next_available_task_num(combined_used_ids)
 
     base_prompt = (
         "Suggest ONE new and unique Google Cloud (GCP) hands-on lab task scenario for a Terraform-graded GCP game. "
@@ -557,6 +661,23 @@ async def generate_task_idea(
         "name like 'Cloud Storage', 'Pub/Sub', or 'Cloud Run'. "
         "Reusing an already-covered GCP service with a genuinely different feature, integration, or failure mode is encouraged."
     )
+    if curriculum_slot is not None:
+        base_prompt += "\n\n=== ASSIGNED CURRICULUM BLUEPRINT (FOLLOW CLOSELY) ==="
+        base_prompt += f"\n- Primary service: {curriculum_slot.primary_service}"
+        if curriculum_slot.secondary_service:
+            base_prompt += (
+                f"\n- Secondary service (cross-service integration): {curriculum_slot.secondary_service}"
+            )
+        if curriculum_slot.target_tf_resources:
+            base_prompt += (
+                "\n- Target Terraform resources: " + ", ".join(curriculum_slot.target_tf_resources)
+            )
+        base_prompt += f"\n- Suggested scenario angle: {curriculum_slot.feature_angle}"
+        base_prompt += f"\n- Seed concept title: {curriculum_slot.concept_seed}"
+        base_prompt += (
+            "\nDesign a concrete, Console-solvable, cleanly-destroyable lab implementing this blueprint "
+            "(unless a rejection below explicitly asks you to pivot)."
+        )
     if clean_direction or clean_services:
         base_prompt += "\n\n=== INSTRUCTOR DIRECTION (MANDATORY — HIGHEST PRIORITY) ==="
         if clean_direction:
@@ -576,27 +697,36 @@ async def generate_task_idea(
         f"current archetype distribution: create={archetype_counts['create']}, "
         f"modify={archetype_counts['modify']}, debug={archetype_counts['debug']})."
     )
-    if underrepresented and not clean_direction and not clean_services:
+    if underrepresented and not clean_direction and not clean_services and curriculum_slot is None:
         base_prompt += (
             "\n\nPrioritize ONE of these underrepresented GCP curriculum services (least covered so far): "
             + ", ".join(underrepresented)
         )
-    if clean_deprioritized and not clean_services and not clean_direction:
+    if clean_deprioritized and not clean_services and not clean_direction and curriculum_slot is None:
         base_prompt += (
             "\n\nAvoid these services already attempted or failed in this run (pick a DIFFERENT GCP service): "
             + ", ".join(clean_deprioritized)
         )
-    if avoid_entries:
-        base_prompt += "\n\nDo NOT suggest or paraphrase these previously covered or permanently failed concepts:\n" + "\n".join(
-            _format_avoid_summary(k, v) for k, v in avoid_entries.items()
-        )
-    if combined_used_ids:
-        base_prompt += "\n\nExisting task IDs already in use (pick higher unused numbers): " + ", ".join(
-            sorted(combined_used_ids)[:30]
-        )
+
+    scoped_services: set[str] = set()
+    if curriculum_slot is not None:
+        scoped_services.add(curriculum_slot.primary_service)
+        if curriculum_slot.secondary_service:
+            scoped_services.add(curriculum_slot.secondary_service)
+    elif clean_services:
+        scoped_services.update(clean_services)
+    elif underrepresented:
+        scoped_services.update(underrepresented[:4])
+
+    base_prompt += _format_scoped_avoid_section(
+        avoid_entries,
+        scoped_services=scoped_services,
+    )
     base_prompt += (
-        "\n\nGenerate exactly 3 variations (BEGINNER, INTERMEDIATE, ADVANCED) with "
-        "task_id in format '###_concept_level' (e.g., '001_pubsub_basic')."
+        f"\n\nGenerate exactly 3 variations (BEGINNER, INTERMEDIATE, ADVANCED) with "
+        f"task_id in format '###_concept_level' starting from unused ID prefix '{next_id_num:03d}' "
+        f"(e.g., '{next_id_num:03d}_concept_basic', '{next_id_num + 1:03d}_concept_intermediate', "
+        f"'{next_id_num + 2:03d}_concept_advanced')."
     )
 
     embedding_store = (
@@ -674,10 +804,16 @@ async def generate_task_idea(
             continue
 
         primary_blob = _candidate_primary_blob(candidate)
+        slot_allows_primary = (
+            curriculum_slot is not None
+            and attempt == 1
+            and _term_matches_blob(curriculum_slot.primary_service, primary_blob)
+        )
         if (
             hard_avoid_services
             and not clean_services
             and not clean_direction
+            and not slot_allows_primary
             and attempt < max_attempts
             and any(_term_matches_blob(svc, primary_blob) for svc in hard_avoid_services)
         ):
@@ -844,7 +980,7 @@ async def generate_task_idea(
             ):
                 usage_tracker.retag_task_id(
                     allocated.variations[0].task_id,
-                    roles=("idea", "embedder", "novelty_judge"),
+                    roles=("curriculum_planner", "idea", "embedder", "novelty_judge"),
                 )
             return allocated
 

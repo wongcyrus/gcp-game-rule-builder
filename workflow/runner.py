@@ -21,12 +21,18 @@ import uuid
 
 from agents.config import (
     ADK_CONFIG,
+    ENABLE_CURRICULUM_PLANNER,
     ENABLE_FAIRNESS_REVIEW,
     ENABLE_GOOGLE_DOCS_MCP,
     ENABLE_NOVELTY_JUDGE,
     ENABLE_WRONG_ANSWER_CHECK,
     GCP_TARGET_CONFIG,
     PATHS,
+)
+from agents.gcp_curriculum_planner_agent import (
+    CurriculumSlot,
+    create_curriculum_planner_agent,
+    plan_curriculum_slots,
 )
 from agents.gcp_task_fixer_agent import create_fixer_agent
 from agents.gcp_task_generator_agent import create_generator_agent
@@ -51,7 +57,12 @@ from agents.task_dedup import (
 )
 from agents.task_ideas_memory_rebuilder import collect_task_ids, load_or_rebuild_memory
 from agents.task_lessons import TaskLessonsMemory
-from workflow.idea_generator import generate_task_idea, parse_focus_services
+from workflow.idea_generator import (
+    compute_archetype_coverage,
+    compute_next_archetype_batch,
+    generate_task_idea,
+    parse_focus_services,
+)
 from workflow.models import (
     BudgetExceededError,
     CombinedValidationResult,
@@ -1177,6 +1188,7 @@ async def run_workflow(
 
     model_ids = [
         ADK_CONFIG.idea_model_id,
+        *([ADK_CONFIG.curriculum_planner_model_id] if ENABLE_CURRICULUM_PLANNER else []),
         *([ADK_CONFIG.novelty_judge_model_id] if ENABLE_NOVELTY_JUDGE else []),
         ADK_CONFIG.generator_model_id,
         ADK_CONFIG.fixer_model_id,
@@ -1215,11 +1227,17 @@ async def run_workflow(
     end_reason = "Reached max iterations"
     cumulative_cost_usd = 0.0
     recent_run_services: list[str] = []
+    planned_slots: list[CurriculumSlot] = []
     builder_toolsets: list[Any] = []
     try:
         with GracefulStopController(cfg.stop_file) as stop_ctrl:
             if cfg.prebuilt_agents:
                 idea_agent = cfg.prebuilt_agents["idea"]
+                curriculum_planner_agent = (
+                    cfg.prebuilt_agents.get("curriculum_planner")
+                    if ENABLE_CURRICULUM_PLANNER
+                    else None
+                )
                 novelty_judge_agent = (
                     cfg.prebuilt_agents.get("novelty_judge") if ENABLE_NOVELTY_JUDGE else None
                 )
@@ -1231,6 +1249,9 @@ async def run_workflow(
                     enable_google_docs=ENABLE_GOOGLE_DOCS_MCP,
                 )
                 idea_agent = create_idea_agent()
+                curriculum_planner_agent = (
+                    create_curriculum_planner_agent() if ENABLE_CURRICULUM_PLANNER else None
+                )
                 novelty_judge_agent = (
                     create_novelty_judge_agent() if ENABLE_NOVELTY_JUDGE else None
                 )
@@ -1253,6 +1274,7 @@ async def run_workflow(
                 )
 
             _attach_live_tool_hooks(idea_agent, live_tracer, "idea")
+            _attach_live_tool_hooks(curriculum_planner_agent, live_tracer, "curriculum_planner")
             _attach_live_tool_hooks(novelty_judge_agent, live_tracer, "novelty_judge")
             _attach_live_tool_hooks(generator_agent, live_tracer, "generator")
             _attach_live_tool_hooks(fixer_agent, live_tracer, "fixer")
@@ -1303,11 +1325,89 @@ async def run_workflow(
                             attempt=1,
                         )
                         _reset_agent_guard(idea_agent)
+                        _reset_agent_guard(curriculum_planner_agent)
                         _reset_agent_guard(novelty_judge_agent)
                         used_ids = _collect_all_used_task_ids(idea_memory)
                         idea_emitted_idx = len(usage_tracker.records)
                         idea_succeeded = False
                         idea_fail_id = f"idea_failed_iter_{iteration:03d}"
+
+                        current_slot: CurriculumSlot | None = None
+                        if curriculum_planner_agent is not None:
+                            if not planned_slots:
+                                batch_size = min(5, max(1, cfg.iterations - iteration + 1))
+                                arch_counts = compute_archetype_coverage(
+                                    idea_memory.generated_ideas, PATHS.extra_memory_roots
+                                )
+                                req_types = compute_next_archetype_batch(
+                                    arch_counts,
+                                    batch_size=batch_size,
+                                    forced_task_type=cfg.task_type,
+                                )
+                                svc_cov = compute_service_coverage(
+                                    idea_memory.generated_ideas, PATHS.extra_memory_roots
+                                )
+                                planner_avoid = dict(idea_memory.generated_ideas)
+                                for fkey, fentry in idea_memory.failed_ideas.items():
+                                    if isinstance(fentry, dict) and fentry.get("permanent", True):
+                                        planner_avoid.setdefault(fkey, fentry)
+
+                                def _on_planner_retry(*_args: Any) -> None:
+                                    _reset_agent_guard(curriculum_planner_agent)
+
+                                try:
+                                    with workflow_span(
+                                        "phase.curriculum_planner",
+                                        {"workflow.iteration": iteration},
+                                    ):
+                                        plan, planner_resp = (
+                                            await async_call_with_transient_vertex_retry(
+                                                lambda: plan_curriculum_slots(
+                                                    curriculum_planner_agent,
+                                                    existing_entries=planner_avoid,
+                                                    service_coverage=svc_cov,
+                                                    required_task_types=req_types,
+                                                    direction=clean_direction,
+                                                    focus_services=cfg.focus_services,
+                                                    avoid_services=tuple(recent_run_services),
+                                                    parent_ctx=cfg.invocation_context,
+                                                    adk_event_callback=cfg.adk_event_callback,
+                                                ),
+                                                on_retry=_on_planner_retry,
+                                                label=f"curriculum_planner[iter={iteration}]",
+                                            )
+                                        )
+                                    if planner_resp is not None:
+                                        usage_tracker.record_agent_result(
+                                            task_id="curriculum_planning",
+                                            role="curriculum_planner",
+                                            phase="curriculum_planner",
+                                            attempt=1,
+                                            model_id=_agent_model_id(
+                                                curriculum_planner_agent, "curriculum_planner"
+                                            ),
+                                            result=planner_resp,
+                                        )
+                                    planned_slots.extend(plan.slots)
+                                    logger.info(
+                                        "CurriculumPlannerAgent planned %d slot(s): %s",
+                                        len(plan.slots),
+                                        " | ".join(
+                                            f"{s.primary_service}"
+                                            f"{'+' + s.secondary_service if s.secondary_service else ''}"
+                                            f"[{s.task_type}]: {s.concept_seed}"
+                                            for s in plan.slots
+                                        ),
+                                    )
+                                except Exception as exc:
+                                    logger.warning(
+                                        "CurriculumPlannerAgent failed in iteration %d (%s); "
+                                        "falling back to direct IdeaAgent selection.",
+                                        iteration,
+                                        exc,
+                                    )
+                            if planned_slots:
+                                current_slot = planned_slots.pop(0)
 
                         def _on_idea_retry(*_args: Any) -> None:
                             _reset_agent_guard(idea_agent)
@@ -1326,6 +1426,7 @@ async def run_workflow(
                                             if novelty_judge_agent is not None
                                             else ""
                                         ),
+                                        curriculum_slot=current_slot,
                                         used_task_ids=used_ids,
                                         extra_task_roots=PATHS.extra_memory_roots,
                                         usage_tracker=usage_tracker,
