@@ -509,7 +509,7 @@ def evaluate_concept_novelty(
     existing_entries: dict[str, dict[str, Any]],
     embedder: Any | None = None,
     embedding_store: EmbeddingStore | None = None,
-    cosine_threshold: float = 0.85,
+    cosine_threshold: float = 0.92,
     jaccard_threshold: float = 0.65,
     usage_tracker: Any | None = None,
     task_id: str = "embedding",

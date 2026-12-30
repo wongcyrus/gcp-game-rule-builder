@@ -147,3 +147,77 @@ def test_evaluate_concept_novelty_with_mocked_embedder(tmp_path: Path) -> None:
         embedding_store=store,
     )
     assert novel_res.is_novel is True
+
+
+def test_evaluate_concept_novelty_calibrated_cosine_band(tmp_path: Path) -> None:
+    """gemini-embedding-001 puts distinct same-service features around 0.85-0.90; only >=0.92 should reject."""
+    import math
+
+    def vec_at_cosine(cos_val: float) -> list[float]:
+        return [cos_val, math.sqrt(max(0.0, 1.0 - cos_val * cos_val))]
+
+    class AngleEmbedder:
+        model_id = "gemini-embedding-001"
+
+        def embed(self, text: str) -> list[float]:
+            if "Exponential Backoff" in text:
+                return [1.0, 0.0]
+            if "Ordered Message Delivery" in text:
+                return vec_at_cosine(0.88)
+            return vec_at_cosine(0.94)
+
+    store = task_dedup.EmbeddingStore(store_path=tmp_path / "emb_band.json")
+    existing = {
+        "Pub/Sub Subscription Exponential Backoff": {
+            "concept": "Pub/Sub Subscription Exponential Backoff",
+            "tags": ["pubsub"],
+            "description": "Configure retry backoff",
+        }
+    }
+
+    distinct_same_svc = GcpTaskConcept(
+        concept="Pub/Sub Ordered Message Delivery",
+        tags=["pubsub", "ordering"],
+        description="Enable ordering keys on subscription",
+        variations=[
+            TaskVariation(
+                task_id="030_pubsub_ordering",
+                difficulty="BEGINNER",
+                title="Ordered Delivery",
+                objective="Enable ordering",
+                key_skills=["pubsub"],
+                estimated_time=15,
+            )
+        ],
+    )
+    res_distinct = task_dedup.evaluate_concept_novelty(
+        distinct_same_svc,
+        existing_entries=existing,
+        embedder=AngleEmbedder(),
+        embedding_store=store,
+    )
+    assert res_distinct.is_novel is True
+
+    near_dup = GcpTaskConcept(
+        concept="Pub/Sub Retry Delay Backoff Policy",
+        tags=["pubsub", "retry"],
+        description="Configure subscription retry delay",
+        variations=[
+            TaskVariation(
+                task_id="031_pubsub_retry",
+                difficulty="BEGINNER",
+                title="Retry Delay",
+                objective="Set retry delay",
+                key_skills=["pubsub"],
+                estimated_time=15,
+            )
+        ],
+    )
+    res_dup = task_dedup.evaluate_concept_novelty(
+        near_dup,
+        existing_entries=existing,
+        embedder=AngleEmbedder(),
+        embedding_store=store,
+    )
+    assert res_dup.is_novel is False
+    assert "0.92" in res_dup.reason

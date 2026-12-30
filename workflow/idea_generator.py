@@ -89,7 +89,8 @@ _NEGATED_CLAUSE_RE = re.compile(
 _UNFEASIBLE_GCP_IDEA_RE = re.compile(
     r"\b(?:cloud\s*kms|kms\s+key\s*ring|crypto\s*key|organization\s+policy|org\s+policy|"
     r"folder\s+iam|billing\s+account|custom\s+domain|managed\s+ssl|dns\s+validation|"
-    r"google_project_iam_policy|google_project_iam_binding)\b",
+    r"google_project_iam_policy|google_project_iam_binding|"
+    r"direct\s+vpc(?:\s+egress)?|serverless\s+vpc\s+access)\b",
     re.IGNORECASE,
 )
 
@@ -489,7 +490,7 @@ async def generate_task_idea(
     idea_memory: TaskIdeasMemory,
     *,
     max_attempts: int = 6,
-    cosine_threshold: float = 0.85,
+    cosine_threshold: float = 0.92,
     jaccard_threshold: float = 0.65,
     embedder: Any | None = None,
     used_task_ids: set[str] | None = None,
@@ -655,7 +656,8 @@ async def generate_task_idea(
                 underrepresented = _next_underrepresented()
             rejection_feedback += (
                 f"\n- REJECTED unfeasible candidate '{candidate.concept}': {last_reason}. "
-                "Do NOT propose Cloud KMS, Org/Folder policies, custom DNS domains, or authoritative project IAM policies."
+                "Do NOT propose Cloud KMS, Org/Folder policies, custom DNS domains, authoritative project IAM policies, "
+                "or Cloud Run Direct VPC Egress / Serverless VPC Access (managed subnet leases block cleanup)."
             )
             if not clean_services and not clean_direction and underrepresented:
                 rejection_feedback += (
