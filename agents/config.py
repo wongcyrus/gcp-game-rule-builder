@@ -124,7 +124,7 @@ class AdkModelConfig:
     reviewer_model_id: str = "gemini-4-carbon"
     embedding_model_id: str = "gemini-embedding-001"
     max_tokens: int = 8192
-    idea_max_tokens: int = 8192
+    idea_max_tokens: int = 32768
     generator_max_tokens: int = 32768
     fixer_max_tokens: int = 32768
     reviewer_max_tokens: int = 32768
@@ -322,7 +322,7 @@ ADK_CONFIG = AdkModelConfig(
     reviewer_model_id=_optional_env("ADK_REVIEWER_MODEL_ID", "gemini-4-carbon"),
     embedding_model_id=_optional_env("ADK_EMBEDDING_MODEL_ID", "gemini-embedding-001"),
     max_tokens=int(_optional_env("ADK_MAX_TOKENS", "8192")),
-    idea_max_tokens=int(_optional_env("ADK_IDEA_MAX_TOKENS", "8192")),
+    idea_max_tokens=int(_optional_env("ADK_IDEA_MAX_TOKENS", "32768")),
     generator_max_tokens=int(_optional_env("ADK_GENERATOR_MAX_TOKENS", "32768")),
     fixer_max_tokens=int(_optional_env("ADK_FIXER_MAX_TOKENS", "32768")),
     reviewer_max_tokens=int(_optional_env("ADK_REVIEWER_MAX_TOKENS", "32768")),

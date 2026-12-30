@@ -49,7 +49,7 @@ def test_adk_model_config_roles_and_vertex_env(monkeypatch: pytest.MonkeyPatch) 
     assert cfg.get_model_id_for_role("generator") == "gemini-4-carbon"
     assert cfg.get_model_id_for_role("fixer") == "gemini-4-neon"
     assert cfg.get_model_id_for_role("reviewer") == "gemini-4-carbon"
-    assert cfg.get_max_tokens_for_role("idea") == 8192
+    assert cfg.get_max_tokens_for_role("idea") == 32768
     assert cfg.get_max_tokens_for_role("generator") == 32768
     assert cfg.get_temperature_for_role("idea") == 0.5
     assert cfg.get_temperature_for_role("generator") == 0.2

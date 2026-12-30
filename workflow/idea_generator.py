@@ -11,6 +11,8 @@ from types import SimpleNamespace
 from typing import Any
 import uuid
 
+from pydantic import ValidationError
+
 from agents.gcp_task_idea_agent import (
     GcpTaskConcept,
     TaskIdeasMemory,
@@ -417,12 +419,22 @@ async def _invoke_idea_agent_once(
         and not callable(idea_agent)
     )
     if is_adk_agent:
-        concept, events = await _run_adk_idea_agent(
-            idea_agent,
-            prompt,
-            parent_ctx=parent_ctx,
-            adk_event_callback=adk_event_callback,
-        )
+        try:
+            concept, events = await _run_adk_idea_agent(
+                idea_agent,
+                prompt,
+                parent_ctx=parent_ctx,
+                adk_event_callback=adk_event_callback,
+            )
+        except ValidationError as exc:
+            logger.warning(
+                "ADK idea agent output_schema validation failed (likely truncated JSON); will retry: %s",
+                exc,
+            )
+            guard = getattr(idea_agent, "tool_guard", None) or getattr(idea_agent, "tool_hooks", None)
+            raw_mu = getattr(guard, "model_usage", None) if guard is not None else None
+            model_usage = dict(raw_mu) if isinstance(raw_mu, dict) and raw_mu.get("cycles", 0) > 0 else None
+            return None, SimpleNamespace(events=[], model_usage=model_usage)
         guard = getattr(idea_agent, "tool_guard", None) or getattr(idea_agent, "tool_hooks", None)
         raw_mu = getattr(guard, "model_usage", None) if guard is not None else None
         model_usage = dict(raw_mu) if isinstance(raw_mu, dict) and raw_mu.get("cycles", 0) > 0 else None
