@@ -119,17 +119,20 @@ class AdkModelConfig:
     use_vertexai: bool = True
     model_id: str = "gemini-4-carbon"
     idea_model_id: str = "gemini-3.8-flash"
+    novelty_judge_model_id: str = "gemini-3.8-flash"
     generator_model_id: str = "gemini-4-carbon"
     fixer_model_id: str = "gemini-4-carbon"
     reviewer_model_id: str = "gemini-4-carbon"
     embedding_model_id: str = "gemini-embedding-001"
     max_tokens: int = 8192
     idea_max_tokens: int = 32768
+    novelty_judge_max_tokens: int = 4096
     generator_max_tokens: int = 32768
     fixer_max_tokens: int = 32768
     reviewer_max_tokens: int = 32768
     temperature: float = 0.2
     idea_temperature: float = 0.5
+    novelty_judge_temperature: float = 0.1
     thinking_level: str | None = None
 
     def validate_vertex_env(self) -> None:
@@ -145,10 +148,12 @@ class AdkModelConfig:
         os.environ["GOOGLE_CLOUD_LOCATION"] = self.location
 
     def get_model_id_for_role(self, role: str) -> str:
-        """Return the configured Gemini model ID for 'idea', 'generator', 'fixer', or 'reviewer'."""
+        """Return the configured Gemini model ID for 'idea', 'novelty_judge', 'generator', 'fixer', or 'reviewer'."""
         normalized = role.strip().lower()
         if normalized == "idea":
             return self.idea_model_id or self.model_id
+        if normalized == "novelty_judge":
+            return self.novelty_judge_model_id or self.idea_model_id or self.model_id
         if normalized == "generator":
             return self.generator_model_id or self.model_id
         if normalized == "fixer":
@@ -156,13 +161,15 @@ class AdkModelConfig:
         if normalized == "reviewer":
             return self.reviewer_model_id or self.fixer_model_id or self.model_id
         raise ValueError(
-            f"Unknown ADK agent role {role!r}; expected 'idea', 'generator', 'fixer', or 'reviewer'."
+            f"Unknown ADK agent role {role!r}; expected 'idea', 'novelty_judge', 'generator', 'fixer', or 'reviewer'."
         )
 
     def get_max_tokens_for_role(self, role: str) -> int:
         normalized = role.strip().lower()
         if normalized == "idea":
             return self.idea_max_tokens
+        if normalized == "novelty_judge":
+            return self.novelty_judge_max_tokens
         if normalized == "generator":
             return self.generator_max_tokens
         if normalized == "fixer":
@@ -175,6 +182,8 @@ class AdkModelConfig:
         normalized = role.strip().lower()
         if normalized == "idea":
             return self.idea_temperature
+        if normalized == "novelty_judge":
+            return self.novelty_judge_temperature
         return self.temperature
 
     def get_generate_content_config_for_role(self, role: str) -> Any:
@@ -317,21 +326,32 @@ ADK_CONFIG = AdkModelConfig(
     use_vertexai=True,
     model_id=_optional_env("ADK_MODEL_ID", "gemini-4-carbon"),
     idea_model_id=_optional_env("ADK_IDEA_MODEL_ID", "gemini-3.8-flash"),
+    novelty_judge_model_id=_optional_env(
+        "ADK_NOVELTY_JUDGE_MODEL_ID",
+        _optional_env("ADK_IDEA_MODEL_ID", "gemini-3.8-flash"),
+    ),
     generator_model_id=_optional_env("ADK_GENERATOR_MODEL_ID", "gemini-4-carbon"),
     fixer_model_id=_optional_env("ADK_FIXER_MODEL_ID", "gemini-4-carbon"),
     reviewer_model_id=_optional_env("ADK_REVIEWER_MODEL_ID", "gemini-4-carbon"),
     embedding_model_id=_optional_env("ADK_EMBEDDING_MODEL_ID", "gemini-embedding-001"),
     max_tokens=int(_optional_env("ADK_MAX_TOKENS", "8192")),
     idea_max_tokens=int(_optional_env("ADK_IDEA_MAX_TOKENS", "32768")),
+    novelty_judge_max_tokens=int(_optional_env("ADK_NOVELTY_JUDGE_MAX_TOKENS", "4096")),
     generator_max_tokens=int(_optional_env("ADK_GENERATOR_MAX_TOKENS", "32768")),
     fixer_max_tokens=int(_optional_env("ADK_FIXER_MAX_TOKENS", "32768")),
     reviewer_max_tokens=int(_optional_env("ADK_REVIEWER_MAX_TOKENS", "32768")),
     temperature=float(_optional_env("ADK_TEMPERATURE", "0.2")),
     idea_temperature=float(_optional_env("ADK_IDEA_TEMPERATURE", "0.5")),
+    novelty_judge_temperature=float(_optional_env("ADK_NOVELTY_JUDGE_TEMPERATURE", "0.1")),
     thinking_level=_optional_env("ADK_THINKING_LEVEL") or None,
 )
 
 ENABLE_GOOGLE_DOCS_MCP = _optional_env("ENABLE_GOOGLE_DOCS_MCP", "true").lower() in {
+    "1",
+    "true",
+    "yes",
+}
+ENABLE_NOVELTY_JUDGE = _optional_env("ENABLE_NOVELTY_JUDGE", "true").lower() in {
     "1",
     "true",
     "yes",

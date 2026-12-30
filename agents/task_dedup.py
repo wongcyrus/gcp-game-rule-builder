@@ -501,6 +501,24 @@ class NoveltyCheckResult:
     reason: str
     matched_concept: str | None = None
     similarity_score: float = 0.0
+    needs_judge: bool = False
+    top_matches: tuple[dict[str, Any], ...] = ()
+
+
+def _summarize_match_entry(existing_title: str, entry: dict[str, Any], sim: float) -> dict[str, Any]:
+    variations = entry.get("variations") or []
+    first_var = variations[0] if variations and isinstance(variations[0], dict) else {}
+    return {
+        "concept": existing_title,
+        "similarity": round(float(sim), 4),
+        "gcp_services": list(entry.get("gcp_services") or []),
+        "tf_resource_types": list(entry.get("tf_resource_types") or []),
+        "tags": list(entry.get("tags") or []),
+        "title": str(first_var.get("title") or ""),
+        "task_type": str(first_var.get("task_type") or ""),
+        "objective": str(first_var.get("objective") or ""),
+        "description": str(entry.get("description") or ""),
+    }
 
 
 def evaluate_concept_novelty(
@@ -510,11 +528,19 @@ def evaluate_concept_novelty(
     embedder: Any | None = None,
     embedding_store: EmbeddingStore | None = None,
     cosine_threshold: float = 0.92,
+    gray_zone_low: float | None = None,
+    top_k: int = 3,
     jaccard_threshold: float = 0.65,
     usage_tracker: Any | None = None,
     task_id: str = "embedding",
 ) -> NoveltyCheckResult:
-    """Reject exact duplicates, high lexical-overlap ideas, or high cosine-similarity concepts."""
+    """Reject exact duplicates, high lexical-overlap ideas, or high cosine-similarity concepts.
+
+    When ``gray_zone_low`` is provided (e.g. ``0.85`` with ``cosine_threshold=0.96``),
+    candidates whose top-1 cosine falls in ``[gray_zone_low, cosine_threshold)`` return
+    ``needs_judge=True`` along with ``top_matches`` (top-K nearest existing entries) for
+    the ADK ``GcpTaskNoveltyJudgeAgent`` to decide.
+    """
     if not existing_entries:
         return NoveltyCheckResult(is_novel=True, reason="No existing concepts in memory")
 
@@ -549,8 +575,7 @@ def evaluate_concept_novelty(
                     similarity_score=jaccard,
                 )
 
-    max_sim = 0.0
-    max_match: str | None = None
+    scored_matches: list[tuple[float, str, dict[str, Any]]] = []
     if embedder is not None:
         cand_text = format_concept_for_embedding(candidate_dict)
         cand_vec = _call_embed(embedder, cand_text, usage_tracker=usage_tracker, task_id=task_id)
@@ -578,23 +603,52 @@ def evaluate_concept_novelty(
                 if existing_vec is None:
                     continue
                 sim = cosine_similarity(cand_vec, existing_vec)
-                if sim > max_sim:
-                    max_sim = sim
-                    max_match = existing_title
-                if sim >= cosine_threshold:
-                    return NoveltyCheckResult(
-                        is_novel=False,
-                        reason=(
-                            f"Semantically too similar (cosine={sim:.2f} >= {cosine_threshold:.2f}) "
-                            f"to '{existing_title}'"
-                        ),
-                        matched_concept=existing_title,
-                        similarity_score=sim,
-                    )
+                scored_matches.append((sim, existing_title, entry))
+
+    scored_matches.sort(key=lambda item: item[0], reverse=True)
+    max_sim = scored_matches[0][0] if scored_matches else 0.0
+    max_match = scored_matches[0][1] if scored_matches else None
+    top_matches = tuple(
+        _summarize_match_entry(title, entry, sim)
+        for sim, title, entry in scored_matches[: max(1, top_k)]
+    )
+
+    if max_match is not None and max_sim >= cosine_threshold:
+        return NoveltyCheckResult(
+            is_novel=False,
+            reason=(
+                f"Semantically too similar (cosine={max_sim:.2f} >= {cosine_threshold:.2f}) "
+                f"to '{max_match}'"
+            ),
+            matched_concept=max_match,
+            similarity_score=max_sim,
+            needs_judge=False,
+            top_matches=top_matches,
+        )
+
+    if (
+        gray_zone_low is not None
+        and max_match is not None
+        and max_sim >= gray_zone_low
+    ):
+        return NoveltyCheckResult(
+            is_novel=False,
+            reason=(
+                f"Borderline similarity (cosine={max_sim:.2f} in "
+                f"[{gray_zone_low:.2f}, {cosine_threshold:.2f})) to '{max_match}'; "
+                "requires NoveltyJudgeAgent review"
+            ),
+            matched_concept=max_match,
+            similarity_score=max_sim,
+            needs_judge=True,
+            top_matches=top_matches,
+        )
 
     return NoveltyCheckResult(
         is_novel=True,
         reason="Concept is sufficiently distinct",
         matched_concept=max_match,
         similarity_score=max_sim,
+        needs_judge=False,
+        top_matches=top_matches,
     )

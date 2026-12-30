@@ -19,6 +19,10 @@ from agents.gcp_task_idea_agent import (
     clear_last_saved_concept,
     get_last_saved_concept,
 )
+from agents.gcp_task_novelty_judge_agent import (
+    NoveltyJudgment,
+    judge_concept_novelty,
+)
 from agents.task_dedup import (
     CURRICULUM_SERVICES,
     EmbeddingStore,
@@ -491,8 +495,12 @@ async def generate_task_idea(
     *,
     max_attempts: int = 6,
     cosine_threshold: float = 0.92,
+    gray_zone_low: float = 0.85,
+    hard_reject_cosine: float = 0.96,
     jaccard_threshold: float = 0.65,
     embedder: Any | None = None,
+    novelty_judge_agent: Any | None = None,
+    novelty_judge_model_id: str = "",
     used_task_ids: set[str] | None = None,
     extra_task_roots: tuple[Path, ...] = (),
     usage_tracker: Any | None = None,
@@ -745,17 +753,89 @@ async def generate_task_idea(
             )
             continue
 
+        use_judge = novelty_judge_agent is not None
         novelty = evaluate_concept_novelty(
             candidate,
             existing_entries=avoid_entries,
             embedder=embedder,
             embedding_store=embedding_store,
-            cosine_threshold=cosine_threshold,
+            cosine_threshold=hard_reject_cosine if use_judge else cosine_threshold,
+            gray_zone_low=gray_zone_low if use_judge else None,
+            top_k=3,
             jaccard_threshold=jaccard_threshold,
             usage_tracker=usage_tracker,
             task_id=candidate.variations[0].task_id if candidate.variations else "idea_generation",
         )
-        if novelty.is_novel:
+        judge_pivot = ""
+        judge_unfeasible = False
+        is_accepted = novelty.is_novel
+        reject_reason = novelty.reason
+
+        if use_judge and novelty.needs_judge:
+            for attr in ("tool_guard", "tool_hooks"):
+                jguard = getattr(novelty_judge_agent, attr, None)
+                if jguard is not None and hasattr(jguard, "reset_turn_counters"):
+                    jguard.reset_turn_counters()
+            try:
+                judgment, judge_resp = await judge_concept_novelty(
+                    novelty_judge_agent,
+                    candidate,
+                    novelty.top_matches,
+                    parent_ctx=parent_ctx,
+                    adk_event_callback=adk_event_callback,
+                )
+                if usage_tracker is not None and judge_resp is not None:
+                    usage_tracker.record_agent_result(
+                        task_id=(
+                            candidate.variations[0].task_id
+                            if candidate.variations
+                            else "idea_generation"
+                        ),
+                        role="novelty_judge",
+                        phase="novelty_judge",
+                        attempt=attempt,
+                        model_id=novelty_judge_model_id or model_id,
+                        result=judge_resp,
+                    )
+                if judgment.is_novel and judgment.is_feasible:
+                    logger.info(
+                        "NoveltyJudgeAgent APPROVED gray-zone candidate '%s' "
+                        "(cosine=%.2f vs '%s'): %s",
+                        candidate.concept,
+                        novelty.similarity_score,
+                        novelty.matched_concept or "",
+                        judgment.reason,
+                    )
+                    is_accepted = True
+                else:
+                    is_accepted = False
+                    judge_unfeasible = not judgment.is_feasible
+                    judge_pivot = (judgment.pivot_suggestion or "").strip()
+                    overlap_note = (
+                        f" (overlaps '{judgment.overlapping_concept}')"
+                        if judgment.overlapping_concept
+                        else ""
+                    )
+                    reject_reason = (
+                        f"NoveltyJudgeAgent rejected{overlap_note}: {judgment.reason}"
+                    )
+            except (ValidationError, ValueError) as exc:
+                logger.warning(
+                    "NoveltyJudgeAgent failed to return a valid NoveltyJudgment (%s); "
+                    "falling back to cosine_threshold=%.2f.",
+                    exc,
+                    cosine_threshold,
+                )
+                if novelty.similarity_score < cosine_threshold:
+                    is_accepted = True
+                else:
+                    is_accepted = False
+                    reject_reason = (
+                        f"Semantically too similar (cosine={novelty.similarity_score:.2f} "
+                        f">= {cosine_threshold:.2f}) to '{novelty.matched_concept}'"
+                    )
+
+        if is_accepted:
             allocated = allocate_unique_task_ids(candidate, combined_used_ids)
             if (
                 usage_tracker is not None
@@ -763,17 +843,18 @@ async def generate_task_idea(
                 and hasattr(usage_tracker, "retag_task_id")
             ):
                 usage_tracker.retag_task_id(
-                    allocated.variations[0].task_id, roles=("idea", "embedder")
+                    allocated.variations[0].task_id,
+                    roles=("idea", "embedder", "novelty_judge"),
                 )
             return allocated
 
-        last_reason = novelty.reason
+        last_reason = reject_reason
         logger.warning(
             "Idea attempt %d/%d rejected (%s): %s",
             attempt,
             max_attempts,
             candidate.concept,
-            novelty.reason,
+            reject_reason,
         )
         dup_services: list[str] = []
         if not clean_services and not clean_direction:
@@ -782,15 +863,17 @@ async def generate_task_idea(
                 dup_service_counts[svc] = dup_service_counts.get(svc, 0) + 1
                 if svc not in prompt_avoid_services:
                     prompt_avoid_services.append(svc)
-                if dup_service_counts[svc] >= 2 and svc not in hard_avoid_services:
+                if (judge_unfeasible or dup_service_counts[svc] >= 2) and svc not in hard_avoid_services:
                     hard_avoid_services.append(svc)
             underrepresented = _next_underrepresented()
         rejection_feedback += (
-            f"\n- REJECTED candidate '{candidate.concept}': {novelty.reason}. "
+            f"\n- REJECTED candidate '{candidate.concept}': {reject_reason}. "
             "Set `concept` to a specific 3-6 word scenario/feature name (NEVER a bare service name like "
             "'Pub/Sub' or 'Cloud Run') and target a genuinely different GCP feature, integration, or failure mode."
         )
-        if dup_services and underrepresented:
+        if judge_pivot:
+            rejection_feedback += f" Suggested uncovered pivot: {judge_pivot}"
+        elif dup_services and underrepresented:
             rejection_feedback += (
                 f" Do NOT propose another {'/'.join(dup_services)} task; "
                 f"pick a DIFFERENT underrepresented GCP service from: {', '.join(underrepresented)}."

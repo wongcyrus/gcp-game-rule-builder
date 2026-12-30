@@ -77,9 +77,10 @@ def test_web_ui_cli_flags_and_adk_app_export() -> None:
     from adk_app.gcp_rule_builder import root_agent
 
     assert root_agent.name == "gcp_rule_builder_workflow"
-    assert len(root_agent.sub_agents) == 4
+    assert len(root_agent.sub_agents) == 5
     assert [a.name for a in root_agent.sub_agents] == [
         "GcpTaskIdeaAgent",
+        "GcpTaskNoveltyJudgeAgent",
         "GcpTaskGeneratorAgent",
         "GcpTaskFairnessReviewerAgent",
         "GcpTaskFixerAgent",

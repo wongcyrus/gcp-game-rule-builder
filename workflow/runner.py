@@ -23,6 +23,7 @@ from agents.config import (
     ADK_CONFIG,
     ENABLE_FAIRNESS_REVIEW,
     ENABLE_GOOGLE_DOCS_MCP,
+    ENABLE_NOVELTY_JUDGE,
     ENABLE_WRONG_ANSWER_CHECK,
     GCP_TARGET_CONFIG,
     PATHS,
@@ -30,6 +31,7 @@ from agents.config import (
 from agents.gcp_task_fixer_agent import create_fixer_agent
 from agents.gcp_task_generator_agent import create_generator_agent
 from agents.gcp_task_idea_agent import TaskIdeasMemory, create_idea_agent
+from agents.gcp_task_novelty_judge_agent import create_novelty_judge_agent
 from agents.gcp_task_reviewer_agent import (
     TaskFairnessReview,
     create_reviewer_agent,
@@ -1175,6 +1177,7 @@ async def run_workflow(
 
     model_ids = [
         ADK_CONFIG.idea_model_id,
+        *([ADK_CONFIG.novelty_judge_model_id] if ENABLE_NOVELTY_JUDGE else []),
         ADK_CONFIG.generator_model_id,
         ADK_CONFIG.fixer_model_id,
         *([ADK_CONFIG.reviewer_model_id] if ENABLE_FAIRNESS_REVIEW else []),
@@ -1217,6 +1220,9 @@ async def run_workflow(
         with GracefulStopController(cfg.stop_file) as stop_ctrl:
             if cfg.prebuilt_agents:
                 idea_agent = cfg.prebuilt_agents["idea"]
+                novelty_judge_agent = (
+                    cfg.prebuilt_agents.get("novelty_judge") if ENABLE_NOVELTY_JUDGE else None
+                )
                 generator_agent = cfg.prebuilt_agents["generator"]
                 fixer_agent = cfg.prebuilt_agents["fixer"]
                 reviewer_agent = cfg.prebuilt_agents.get("reviewer") if ENABLE_FAIRNESS_REVIEW else None
@@ -1225,6 +1231,9 @@ async def run_workflow(
                     enable_google_docs=ENABLE_GOOGLE_DOCS_MCP,
                 )
                 idea_agent = create_idea_agent()
+                novelty_judge_agent = (
+                    create_novelty_judge_agent() if ENABLE_NOVELTY_JUDGE else None
+                )
                 skill_tags = cfg.focus_services or None
                 generator_agent = create_generator_agent(
                     mcp_tools=builder_toolsets,
@@ -1244,6 +1253,7 @@ async def run_workflow(
                 )
 
             _attach_live_tool_hooks(idea_agent, live_tracer, "idea")
+            _attach_live_tool_hooks(novelty_judge_agent, live_tracer, "novelty_judge")
             _attach_live_tool_hooks(generator_agent, live_tracer, "generator")
             _attach_live_tool_hooks(fixer_agent, live_tracer, "fixer")
             _attach_live_tool_hooks(reviewer_agent, live_tracer, "reviewer")
@@ -1293,6 +1303,7 @@ async def run_workflow(
                             attempt=1,
                         )
                         _reset_agent_guard(idea_agent)
+                        _reset_agent_guard(novelty_judge_agent)
                         used_ids = _collect_all_used_task_ids(idea_memory)
                         idea_emitted_idx = len(usage_tracker.records)
                         idea_succeeded = False
@@ -1300,6 +1311,7 @@ async def run_workflow(
 
                         def _on_idea_retry(*_args: Any) -> None:
                             _reset_agent_guard(idea_agent)
+                            _reset_agent_guard(novelty_judge_agent)
 
                         try:
                             with workflow_span("phase.idea", {"workflow.iteration": iteration}):
@@ -1308,6 +1320,12 @@ async def run_workflow(
                                         idea_agent,
                                         idea_memory,
                                         embedder=embedder,
+                                        novelty_judge_agent=novelty_judge_agent,
+                                        novelty_judge_model_id=(
+                                            _agent_model_id(novelty_judge_agent, "novelty_judge")
+                                            if novelty_judge_agent is not None
+                                            else ""
+                                        ),
                                         used_task_ids=used_ids,
                                         extra_task_roots=PATHS.extra_memory_roots,
                                         usage_tracker=usage_tracker,

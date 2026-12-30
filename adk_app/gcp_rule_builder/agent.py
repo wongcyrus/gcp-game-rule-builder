@@ -20,6 +20,7 @@ from agents.config import ADK_CONFIG, ENABLE_GOOGLE_DOCS_MCP
 from agents.gcp_task_fixer_agent import create_fixer_agent
 from agents.gcp_task_generator_agent import create_generator_agent
 from agents.gcp_task_idea_agent import create_idea_agent
+from agents.gcp_task_novelty_judge_agent import create_novelty_judge_agent
 from agents.gcp_task_reviewer_agent import create_reviewer_agent
 from agents.mcp_tools import create_builder_toolsets
 from workflow.runner import WorkflowRuntimeConfig, run_workflow
@@ -28,6 +29,7 @@ ADK_CONFIG.validate_vertex_env()
 
 _ROLE_TO_AGENT_NAME: dict[str, str] = {
     "idea": "GcpTaskIdeaAgent",
+    "novelty_judge": "GcpTaskNoveltyJudgeAgent",
     "generator": "GcpTaskGeneratorAgent",
     "reviewer": "GcpTaskFairnessReviewerAgent",
     "fixer": "GcpTaskFixerAgent",
@@ -238,10 +240,11 @@ root_agent = GcpRuleBuilderWorkflowAgent(
     name="gcp_rule_builder_workflow",
     description=(
         "Runs the 4-Loop GCP Terraform Game Rule Builder pipeline natively using "
-        "declared sub_agents (Idea, Generator, Reviewer, Fixer) with live state_delta updates."
+        "declared sub_agents (Idea, NoveltyJudge, Generator, Reviewer, Fixer) with live state_delta updates."
     ),
     sub_agents=[
         create_idea_agent(),
+        create_novelty_judge_agent(),
         create_generator_agent(mcp_tools=_builder_toolsets),
         create_reviewer_agent(),
         create_fixer_agent(mcp_tools=_builder_toolsets),
