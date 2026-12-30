@@ -73,14 +73,32 @@ def create_google_docs_mcp_toolset(
     allowed_tools: tuple[str, ...] = GOOGLE_DOCS_ALLOWED_TOOLS,
     api_key: str | None = None,
 ) -> McpToolset:
-    """Create an ADK Streamable HTTP McpToolset for Google Developer Knowledge MCP."""
+    """Create an ADK Streamable HTTP McpToolset for Google Developer Knowledge MCP.
+
+    Uses ``header_provider`` when authenticating via ADC Bearer tokens so expired
+    ~1-hour OAuth tokens are refreshed automatically on long multi-hour sweeps.
+    """
     target_url = url or GOOGLE_DOCS_MCP_URL
-    headers = _resolve_google_docs_headers(api_key=api_key)
-    conn_kwargs: dict[str, Any] = {"url": target_url}
-    if headers:
-        conn_kwargs["headers"] = headers
+    resolved_key = (
+        api_key
+        if api_key is not None
+        else os.getenv("GOOGLE_DEVELOPER_KNOWLEDGE_API_KEY", "").strip()
+    )
+    if resolved_key:
+        return McpToolset(
+            connection_params=StreamableHTTPConnectionParams(
+                url=target_url,
+                headers={"X-Goog-Api-Key": resolved_key},
+            ),
+            tool_filter=list(allowed_tools),
+        )
+
+    def _dynamic_headers(_context: Any = None) -> dict[str, str]:
+        return _resolve_google_docs_headers(api_key="")
+
     return McpToolset(
-        connection_params=StreamableHTTPConnectionParams(**conn_kwargs),
+        connection_params=StreamableHTTPConnectionParams(url=target_url),
+        header_provider=_dynamic_headers,
         tool_filter=list(allowed_tools),
     )
 

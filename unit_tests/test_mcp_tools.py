@@ -74,3 +74,23 @@ def test_resolve_google_docs_headers_includes_user_project_with_adc(
     headers = mcp_tools._resolve_google_docs_headers()
     assert headers["Authorization"] == "Bearer adc-bearer-token"
     assert headers["X-Goog-User-Project"] == mcp_tools.ADK_CONFIG.project_id
+
+
+def test_create_google_docs_mcp_toolset_uses_dynamic_header_provider_for_adc(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("GOOGLE_DEVELOPER_KNOWLEDGE_API_KEY", raising=False)
+
+    tokens = iter(["token-1", "token-2"])
+
+    monkeypatch.setattr(
+        mcp_tools,
+        "_resolve_google_docs_headers",
+        lambda api_key=None: {"Authorization": f"Bearer {next(tokens)}"},
+    )
+
+    ts = mcp_tools.create_google_docs_mcp_toolset()
+    assert ts._connection_params.headers is None
+    assert ts._header_provider is not None
+    assert ts._header_provider(None) == {"Authorization": "Bearer token-1"}
+    assert ts._header_provider(None) == {"Authorization": "Bearer token-2"}
