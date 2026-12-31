@@ -49,13 +49,13 @@ Instead of trusting a single LLM pass, **4-Loop Engineering** stacks progressive
 
 1. **Loop 1 — Curriculum Planning, Compact Ideation & Hybrid Novelty Judge (`GcpCurriculumPlannerAgent` → `GcpTaskIdeaAgent` → `GcpTaskNoveltyJudgeAgent` + `task_dedup.py`)**: A batch planner maps curriculum gaps across 18 fast GCP domains (`5` slots per call, ≥2 cross-service integrations), a compact service-scoped Idea Agent turns 1 slot into a structured `GcpTaskConcept`, and a 2-stage novelty gate pairs exact/Jaccard/`gemini-embedding-001` retrieval with an ADK `NoveltyJudgeAgent` for gray-zone (`0.85–0.96`) decisions and cleanup feasibility checks.
 2. **Loop 2 — Inner Authoring & `$0` Local Check Loop (`GcpTaskGeneratorAgent`)**: Researches live GCP docs via Lean MCP (`Google Developer Knowledge MCP` + `Filesystem MCP`) and **Native ADK `SkillToolset`** (`21` skills in `SkillDiscoveryMode.LAZY` with read-only `tool_filter=["list_skills", "load_skill", "load_skill_resource"]`, excluding `run_skill_script`) under strict `AdkToolGuardMiddleware` budgets (`max_pre_write_research_calls=18`, `max_tool_calls=75`), and runs `$0` local validation (`validate_tf_local`, `validate_task_local`) before exiting.
-3. **Loop 3 — Independent Rubric / Judge Loop (`gcp_task_validator.py` + `TaskFairnessReviewerAgent`)**: Enforces structural separation of powers—a read-only, isolated reviewer (`tools=[]`, `include_contents="none"`, `output_schema=TaskFairnessReview`) audits `challenge.md`, `instruction.md`, Terraform, and `test_05_check.py` before spending any cloud time.
+3. **Loop 3 — Independent Rubric / Judge Loop (`gcp_task_validator.py` + `GcpTaskFairnessReviewerAgent`)**: Enforces structural separation of powers—a read-only, isolated reviewer (`tools=[]`, `include_contents="none"`, `output_schema=TaskFairnessReview`) audits `challenge.md`, `instruction.md`, Terraform, and `test_05_check.py` before spending any cloud time.
 4. **Loop 4 — Live Self-Calibration & Learning Loop (3-Mode `pytest` + `GcpTaskFixerAgent` + `TaskLessonsMemory`)**: Calibrates the grader against **known-good (`full_answer`)** and **known-bad (`skip_answer`, `wrong_answer`)** fixtures on a live GCP sandbox, feeds exact failures + `setup` Terraform outputs into `GcpTaskFixerAgent`, and distills recurring pitfalls into `task_lessons.json`—lifting our zero-shot pass rate from **52.6% to 80.0%**.
 
 ### How the Loops Improve `answer.tf` & Grader Quality
 - **Intra-Task Self-Correction (Loops 2 → 3 → 4)**:
   1. `validate_tf_local` catches invalid `hashicorp/google` arguments and single-project policy violations *before* Generator exits, forcing an immediate fix while MCP docs are still in context.
-  2. `TaskFairnessReviewerAgent` catches alignment gaps between `challenge.md`, `instruction.md`, `answer.tf`, and `test_05_check.py` (for example, `answer.tf` setting an undocumented attribute or `instruction.md` leaking CLI/Terraform spoilers).
+  2. `GcpTaskFairnessReviewerAgent` catches alignment gaps between `challenge.md`, `instruction.md`, `answer.tf`, and `test_05_check.py` (for example, `answer.tf` setting an undocumented attribute or `instruction.md` leaking CLI/Terraform spoilers).
   3. 3-mode live `pytest` tests `answer.tf` against **real GCP** (`full_answer` must pass, `skip_answer` must fail, `wrong_answer` must fail). Any failure feeds exact `pytest` logs, `setup` Terraform outputs, and `classify_failure_stage()` diagnostics into `GcpTaskFixerAgent`.
 - **Cross-Task Learning (`TaskLessonsMemory`)**: Recurring GCP pitfalls discovered during Fixer loops (e.g., `disable_on_destroy = false` on APIs, `deletion_policy = "DELETE"` on named Firestore DBs, `retry_on_gcp_propagation` for eventual consistency) are persisted in `task_lessons.json` and injected into future Generator runs—pushing zero-shot accuracy from **52.6% → 80.0%**.
 
@@ -63,17 +63,8 @@ Instead of trusting a single LLM pass, **4-Loop Engineering** stacks progressive
 
 Early on (at 20–50 tasks), a single `GcpTaskIdeaAgent` + hard `cosine < 0.85` check worked well. Once our private bank passed **145–160 tasks**, two scaling bottlenecks hit at once: `gemini-embedding-001` clustered distinct same-service features into `0.85–0.90` (`205` distinct pairs `>= 0.85`), and dumping all 160 summaries into one prompt bloated every Idea call to `49 KB` (`~12,300` input tokens). Splitting Loop 1 into three specialized ADK agents solved both:
 
-```mermaid
-flowchart LR
-    M["TaskIdeasMemory\n(160+ tasks + TF types)"] --> P["GcpCurriculumPlannerAgent\n5-slot batch / 18 domains\n(>=2 cross-service)"]
-    P --> I["GcpTaskIdeaAgent\n1 slot + service-scoped\ncompact prompt (~75% smaller)"]
-    I --> E["task_dedup.py\nExact + Jaccard < 0.65\n+ gemini-embedding-001"]
-    E -->|"< 0.85\nAuto-Accept ($0)"| G["Loop 2: Generator"]
-    E -->|"0.85 - 0.96\nTop-3 Neighbors"| J["GcpTaskNoveltyJudgeAgent\nTF-level novelty +\ncleanup feasibility"]
-    E -->|">= 0.96\nAuto-Reject ($0)"| I
-    J -->|"Approved"| G
-    J -->|"Rejected + pivot_suggestion"| I
-```
+![3-Agent Loop 1 GCP-style architecture diagram showing GcpCurriculumPlannerAgent, compact GcpTaskIdeaAgent, task_dedup vector filter, and GcpTaskNoveltyJudgeAgent](https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/diagram_part3_loop1_3agents_gcp.jpg)
+<figcaption>3-Agent Loop 1 scale-up: 5-slot batch curriculum planning, ~75% smaller service-scoped idea prompts, and gray-zone (0.85–0.96) Terraform-level novelty judging.</figcaption>
 
 1. **Persistent Cross-Repo Memory (`task_ideas_memory.json`)**: `TaskIdeasMemory` stores `generated_ideas`, permanent `failed_ideas`, and `all_used_task_ids()` across both `tests_root` and `extra_memory_roots` (preventing ID/concept collisions between public sample tasks and private assignment packs).
 2. **Batch Curriculum Gap Planning (`GcpCurriculumPlannerAgent`)**: Runs once every 5 iterations (`~$0.032` total / `$0.006`/task amortized) to inspect service counts, Terraform resource saturation, and compact title-only history across **18 fast GCP domains** (including `compute`/Cloud Armor, private `dns`, and `cloudbuild`), outputting 5 non-overlapping slots with balanced `create`/`modify`/`debug` archetypes and **≥2 cross-service integrations**.

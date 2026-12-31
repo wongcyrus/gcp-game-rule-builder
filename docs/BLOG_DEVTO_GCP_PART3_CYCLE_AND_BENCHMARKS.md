@@ -136,7 +136,7 @@ for cfg in client.list_uptime_check_configs(request={"parent": parent}):
 
 ## 3. Loop 3 & Loop 4: Fairness Review + 3-Mode Live `pytest` + Token Breakdown
 
-**Isolated `TaskFairnessReviewerAgent` (`tools=[]`, `output_schema=TaskFairnessReview`)**:
+**Isolated `GcpTaskFairnessReviewerAgent` (`tools=[]`, `output_schema=TaskFairnessReview`)**:
 ```json
 {
   "passed": true,
@@ -173,7 +173,7 @@ for cfg in client.list_uptime_check_configs(request={"parent": parent}):
 
 Zero-shot runs are great, but the real power of Loop Engineering shows up when an intermediate gate catches a subtle defect and `GcpTaskFixerAgent` repairs it automatically. Here are two real `attempt1 → attempt2` traces from our sweeps:
 
-### Example A — Loop 3 (`TaskFairnessReviewerAgent`) Catching Nonexistent Console UI (`158_cloud_tasks_target_routing_debug`)
+### Example A — Loop 3 (`GcpTaskFairnessReviewerAgent`) Catching Nonexistent Console UI (`158_cloud_tasks_target_routing_debug`)
 
 **`fairness_review_attempt1.txt` (Rejected before touching live GCP):**
 ```json
