@@ -113,3 +113,153 @@ def test_run_workflow_via_adk_runner_passes_live_invocation_context(monkeypatch:
         "novelty_judge",
         "reviewer",
     ]
+
+
+def test_adk_branch_isolation_and_sync_tool_response_lockstep(caplog: Any) -> None:
+    """Prove sequential sub_agents on a shared ADK Runner never leak prompts or drop tool responses."""
+    from collections.abc import AsyncGenerator
+    import logging
+    from google.adk.agents import BaseAgent, LlmAgent
+    from google.adk.events import Event
+    from google.adk.models.base_llm import BaseLlm
+    from google.adk.models.llm_request import LlmRequest
+    from google.adk.models.llm_response import LlmResponse
+    from google.adk.runners import Runner
+    from google.adk.sessions import InMemorySessionService
+    from google.genai import types
+
+    from agents.adk_runtime import invoke_adk_agent
+
+    seen_prompts: list[tuple[str, list[str]]] = []
+
+    def echo_tool(value: str) -> dict[str, str]:
+        return {"echoed": f"TOOL_RESULT:{value}"}
+
+    class ScriptedLlm(BaseLlm):
+        model: str = "scripted-test-model"
+        role_tag: str = ""
+        turn: int = 0
+
+        async def generate_content_async(
+            self, llm_request: LlmRequest, stream: bool = False
+        ) -> AsyncGenerator[LlmResponse, None]:
+            self.turn += 1
+            texts: list[str] = []
+            for c in llm_request.contents:
+                for p in c.parts or []:
+                    if getattr(p, "text", None):
+                        texts.append(p.text)
+                    if getattr(p, "function_response", None):
+                        texts.append(str(p.function_response.response))
+            seen_prompts.append((f"{self.role_tag}#t{self.turn}", texts))
+
+            if self.role_tag == "agent1":
+                yield LlmResponse(
+                    content=types.Content(
+                        role="model",
+                        parts=[types.Part.from_text(text="AGENT1_SECRET_OUTPUT")],
+                    )
+                )
+                return
+
+            if self.turn == 1:
+                yield LlmResponse(
+                    content=types.Content(
+                        role="model",
+                        parts=[
+                            types.Part(
+                                function_call=types.FunctionCall(
+                                    id="fc-1",
+                                    name="echo_tool",
+                                    args={"value": "hello"},
+                                )
+                            )
+                        ],
+                    )
+                )
+                return
+
+            yield LlmResponse(
+                content=types.Content(
+                    role="model",
+                    parts=[types.Part.from_text(text="AGENT2_DONE_WITH_TOOL")],
+                )
+            )
+
+    agent1 = LlmAgent(
+        name="SubAgentOne",
+        model=ScriptedLlm(role_tag="agent1"),
+        instruction=lambda _ctx: "Return output.",
+        include_contents="none",
+        output_key="out_one",
+    )
+    agent2 = LlmAgent(
+        name="SubAgentTwo",
+        model=ScriptedLlm(role_tag="agent2"),
+        instruction=lambda _ctx: "Call echo_tool then finish.",
+        tools=[echo_tool],
+        include_contents="none",
+        output_key="out_two",
+    )
+    results: dict[str, Any] = {}
+
+    class ParentAgent(BaseAgent):
+        async def _run_async_impl(self, ctx: Any) -> AsyncGenerator[Event, None]:
+            queue: asyncio.Queue[tuple[Event, asyncio.Event] | None] = asyncio.Queue()
+
+            async def _emit(ev: Event) -> None:
+                ack = asyncio.Event()
+                await queue.put((ev, ack))
+                await ack.wait()
+
+            async def _work() -> None:
+                r1 = await invoke_adk_agent(
+                    agent1, "PROMPT_FOR_AGENT_1", parent_ctx=ctx, adk_event_callback=_emit
+                )
+                r2 = await invoke_adk_agent(
+                    agent2, "PROMPT_FOR_AGENT_2", parent_ctx=ctx, adk_event_callback=_emit
+                )
+                results["r1"] = r1
+                results["r2"] = r2
+
+            t = asyncio.create_task(_work())
+            t.add_done_callback(lambda _f: queue.put_nowait(None))
+            while True:
+                item = await queue.get()
+                if item is None:
+                    break
+                ev, ack = item
+                try:
+                    yield ev
+                finally:
+                    ack.set()
+            await t
+
+    async def _run() -> None:
+        ss = InMemorySessionService()
+        await ss.create_session(app_name="test_app", user_id="u1", session_id="s1")
+        parent = ParentAgent(name="Parent", sub_agents=[agent1, agent2])
+        runner = Runner(agent=parent, app_name="test_app", session_service=ss)
+        async for _ in runner.run_async(
+            user_id="u1",
+            session_id="s1",
+            new_message=types.Content(role="user", parts=[types.Part.from_text(text="ROOT_USER_MSG")]),
+        ):
+            pass
+
+    with caplog.at_level(logging.WARNING):
+        asyncio.run(_run())
+
+    # Zero dropped function calls!
+    assert "Dropping function calls" not in caplog.text
+    # Agent 1 saw PROMPT_FOR_AGENT_1
+    assert any("PROMPT_FOR_AGENT_1" in t for t in seen_prompts[0][1])
+    # Agent 2 Turn 1 saw PROMPT_FOR_AGENT_2 and NEVER saw AGENT1_SECRET_OUTPUT!
+    a2_t1_blob = "\n".join(seen_prompts[1][1])
+    assert "PROMPT_FOR_AGENT_2" in a2_t1_blob
+    assert "AGENT1_SECRET_OUTPUT" not in a2_t1_blob
+    # Agent 2 Turn 2 saw the synchronous tool response!
+    a2_t2_blob = "\n".join(seen_prompts[2][1])
+    assert "TOOL_RESULT:hello" in a2_t2_blob
+    assert results["r1"].state_output == "AGENT1_SECRET_OUTPUT"
+    assert results["r2"].state_output == "AGENT2_DONE_WITH_TOOL"

@@ -148,15 +148,17 @@ class GcpRuleBuilderWorkflowAgent(BaseAgent):
         opts = _parse_workflow_options(user_text)
 
         loop = asyncio.get_running_loop()
-        queue: asyncio.Queue[tuple[str, Any] | None] = asyncio.Queue()
+        queue: asyncio.Queue[tuple[str, Any, asyncio.Event | None] | None] = asyncio.Queue()
 
         def _on_progress(event_record: dict[str, Any], snapshot: dict[str, Any]) -> None:
             loop.call_soon_threadsafe(
-                queue.put_nowait, ("progress", (dict(event_record), dict(snapshot)))
+                queue.put_nowait, ("progress", (dict(event_record), dict(snapshot)), None)
             )
 
-        def _on_adk_event(adk_event: Event) -> None:
-            loop.call_soon_threadsafe(queue.put_nowait, ("adk_event", adk_event))
+        async def _on_adk_event(adk_event: Event) -> None:
+            ack = asyncio.Event()
+            await queue.put(("adk_event", adk_event, ack))
+            await ack.wait()
 
         sub_by_name = {a.name: a for a in self.sub_agents}
         prebuilt_agents = {
@@ -187,9 +189,13 @@ class GcpRuleBuilderWorkflowAgent(BaseAgent):
             item = await queue.get()
             if item is None:
                 break
-            kind, payload = item
+            kind, payload, ack = item
             if kind == "adk_event":
-                yield payload
+                try:
+                    yield payload
+                finally:
+                    if ack is not None:
+                        ack.set()
                 continue
             event_record, snapshot = payload
             last_snapshot = snapshot

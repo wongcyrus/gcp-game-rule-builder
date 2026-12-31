@@ -7,6 +7,7 @@ from typing import Any
 import uuid
 
 from google.adk.agents import LlmAgent
+from google.adk.events import Event
 from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
 from google.adk.tools.skill_toolset import SkillToolset
@@ -91,7 +92,27 @@ async def invoke_adk_agent(
     output_key = getattr(agent, "output_key", None)
 
     if parent_ctx is not None:
-        sub_ctx = parent_ctx.model_copy(update={"user_content": content})
+        base_branch = getattr(parent_ctx, "branch", None) or "workflow"
+        sub_branch = f"{base_branch}.{agent.name}.{uuid.uuid4().hex[:8]}"
+        sub_ctx = parent_ctx.model_copy(
+            update={"user_content": content, "branch": sub_branch}
+        )
+        prompt_event = Event(
+            invocation_id=parent_ctx.invocation_id,
+            author="user",
+            branch=sub_branch,
+            content=content,
+        )
+        if adk_event_callback is not None:
+            res = adk_event_callback(prompt_event)
+            if inspect.isawaitable(res):
+                await res
+        elif getattr(parent_ctx, "session_service", None) is not None and getattr(
+            parent_ctx, "session", None
+        ) is not None:
+            await parent_ctx.session_service.append_event(
+                parent_ctx.session, prompt_event
+            )
         async with Aclosing(agent.run_async(sub_ctx)) as agen:
             async for event in agen:
                 events.append(event)

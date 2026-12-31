@@ -1908,10 +1908,12 @@ async def run_workflow_via_adk_runner(
     class _CliAdkWorkflowAgent(BaseAgent):
         async def _run_async_impl(self, ctx: Any) -> AsyncGenerator[Event, None]:
             loop = asyncio.get_running_loop()
-            queue: asyncio.Queue[Event | None] = asyncio.Queue()
+            queue: asyncio.Queue[tuple[Event, asyncio.Event] | None] = asyncio.Queue()
 
-            def _on_adk_event(ev: Event) -> None:
-                loop.call_soon_threadsafe(queue.put_nowait, ev)
+            async def _on_adk_event(ev: Event) -> None:
+                ack = asyncio.Event()
+                await queue.put((ev, ack))
+                await ack.wait()
 
             bound_cfg = replace(
                 cfg,
@@ -1923,10 +1925,14 @@ async def run_workflow_via_adk_runner(
             task.add_done_callback(lambda _t: loop.call_soon_threadsafe(queue.put_nowait, None))
 
             while True:
-                ev = await queue.get()
-                if ev is None:
+                item = await queue.get()
+                if item is None:
                     break
-                yield ev
+                ev, ack = item
+                try:
+                    yield ev
+                finally:
+                    ack.set()
 
             summary = await task
             result_holder["summary"] = summary
