@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://youtu.be/e6G1h-YtfO0">Full 6-Min RPG &amp; ADK Showcase (EN/粵/國)</a> •
   <a href="https://youtu.be/n1mRNGnTh4w">YouTube ADK Web UI Demo</a> •
   Part 1–2: GCP Pocket Monster RPG (Game &amp; Grader) •
   <a href="docs/BLOG_DEVTO_GCP_PART1_ARCHITECTURE.md">Part 3: Generator Architecture &amp; Lifecycle</a> •
