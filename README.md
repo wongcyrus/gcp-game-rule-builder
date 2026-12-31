@@ -121,7 +121,7 @@ python workflow.py --count 1
 # Google ADK Web UI (live native sub_agent Graph, Traces, State & Events)
 adk web adk_app
 
-# Offline unit test suite (89 tests)
+# Offline unit test suite (90 tests)
 python -m pytest -q
 ```
 

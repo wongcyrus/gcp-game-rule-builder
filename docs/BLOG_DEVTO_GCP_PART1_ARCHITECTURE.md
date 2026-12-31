@@ -169,6 +169,6 @@ def _make_random_helpers(seed: str) -> tuple[Any, Any]:
 - **Public Sample Runtime**: [`wongcyrus/gcp-game-rule-sample`](https://github.com/wongcyrus/gcp-game-rule-sample)
 - **Live Game Demo**: [Catching Pidgey with Gemma 4 & Cloud Workflows (YouTube)](https://youtu.be/cOU2Y6K7hd4)
 
-In **Part 4**, we open the hood on Google ADK: how `AdkToolGuardMiddleware` implements `before_tool_callback`, `after_tool_callback`, and `after_model_callback`, plus the 10 real bugs we hit and fixed (including scaling Loop 1 past 160 tasks).
+In **Part 4**, we open the hood on Google ADK: how `AdkToolGuardMiddleware` implements `before_tool_callback`, `after_tool_callback`, and `after_model_callback`, plus the 11 real bugs we hit and fixed (including ADK `branch` isolation and scaling Loop 1 past 160 tasks).
 
 #gde #GoogleDeveloperExperts
