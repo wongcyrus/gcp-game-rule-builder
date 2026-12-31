@@ -14,10 +14,7 @@ from agents.gcp_task_idea_agent import (
     GcpTaskConcept,
     TaskIdeasMemory,
     TaskVariation,
-    clear_last_saved_concept,
     create_idea_agent,
-    get_last_saved_concept,
-    save_gcp_task_concept,
 )
 from agents.gcp_task_reviewer_agent import (
     TaskFairnessReview,
@@ -64,19 +61,7 @@ def _sample_concept() -> GcpTaskConcept:
 
 
 def test_task_ideas_memory_save_load_and_used_ids(tmp_path: Path) -> None:
-    clear_last_saved_concept()
-    assert get_last_saved_concept() is None
-
     concept = _sample_concept()
-    res = save_gcp_task_concept(
-        concept=concept.concept,
-        tags=concept.tags,
-        description=concept.description,
-        variations=[v.model_dump() for v in concept.variations],
-    )
-    assert res["status"] == "saved"
-    assert get_last_saved_concept() == concept
-
     mem_file = tmp_path / "task_ideas_memory.json"
     mem = TaskIdeasMemory(memory_file=mem_file)
     mem.record_success(
@@ -199,9 +184,14 @@ async def test_run_adk_reviewer_async_returns_events_for_usage_billing(
         ),
     )
 
+    from agents import adk_runtime
+
     class FakeSessionService:
-        async def create_session(self, app_name: str, user_id: str):
-            return SimpleNamespace(id="sess-1")
+        async def create_session(self, app_name: str, user_id: str, session_id: str = "sess-1"):
+            return SimpleNamespace(id=session_id, state={})
+
+        async def get_session(self, app_name: str, user_id: str, session_id: str):
+            return SimpleNamespace(id=session_id, state={})
 
     class FakeRunner:
         def __init__(self, agent, app_name, session_service):
@@ -210,8 +200,8 @@ async def test_run_adk_reviewer_async_returns_events_for_usage_billing(
         async def run_async(self, user_id: str, session_id: str, new_message):
             yield fake_event
 
-    monkeypatch.setattr(gcp_task_reviewer_agent, "InMemorySessionService", FakeSessionService)
-    monkeypatch.setattr(gcp_task_reviewer_agent, "Runner", FakeRunner)
+    monkeypatch.setattr(adk_runtime, "InMemorySessionService", FakeSessionService)
+    monkeypatch.setattr(adk_runtime, "Runner", FakeRunner)
 
     rev_agent = create_reviewer_agent()
     review, raw = await gcp_task_reviewer_agent._run_adk_reviewer_async(rev_agent, "check")

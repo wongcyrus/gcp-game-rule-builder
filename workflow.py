@@ -2,7 +2,7 @@
 import asyncio
 import logging
 
-from workflow.runner import parse_args, run_workflow
+from workflow.runner import parse_args, run_workflow_via_adk_runner
 
 
 def main() -> None:
@@ -11,7 +11,7 @@ def main() -> None:
         format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
     )
     config = parse_args()
-    asyncio.run(run_workflow(config))
+    asyncio.run(run_workflow_via_adk_runner(config))
 
 
 if __name__ == "__main__":

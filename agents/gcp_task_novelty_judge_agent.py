@@ -1,18 +1,14 @@
 """Borderline Semantic Novelty & Sandbox Feasibility Judge Agent (Google ADK)."""
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Sequence
 import inspect
-from types import SimpleNamespace
 from typing import Any
 
 from google.adk.agents import LlmAgent
-from google.adk.runners import Runner
-from google.adk.sessions import InMemorySessionService
-from google.genai import types
 from pydantic import BaseModel, Field, model_validator
 
+from agents.adk_runtime import invoke_adk_agent
 from agents.config import ADK_CONFIG
 from agents.gcp_task_idea_agent import GcpTaskConcept
 from agents.logging_middleware import AdkToolGuardMiddleware
@@ -102,7 +98,7 @@ def create_novelty_judge_agent(
     ADK_CONFIG.validate_vertex_env()
     resolved_model = model or ADK_CONFIG.get_model_id_for_role("novelty_judge")
     tool_guard = middleware or AdkToolGuardMiddleware()
-    agent = LlmAgent(
+    return LlmAgent(
         name="GcpTaskNoveltyJudgeAgent",
         model=resolved_model,
         instruction=lambda _ctx, text=NOVELTY_JUDGE_INSTRUCTIONS: text,
@@ -115,8 +111,6 @@ def create_novelty_judge_agent(
         after_tool_callback=tool_guard.after_tool_callback,
         after_model_callback=tool_guard.after_model_callback,
     )
-    object.__setattr__(agent, "tool_guard", tool_guard)
-    return agent
 
 
 def format_novelty_judge_prompt(
@@ -174,57 +168,25 @@ async def _run_adk_judge_async(
     *,
     parent_ctx: Any = None,
     adk_event_callback: Any = None,
-) -> tuple[NoveltyJudgment, SimpleNamespace]:
-    """Execute GcpTaskNoveltyJudgeAgent via parent_ctx or a fresh InMemorySessionService."""
-    content = types.Content(role="user", parts=[types.Part.from_text(text=prompt)])
-    events: list[Any] = []
-    final_texts: list[str] = []
-
-    if parent_ctx is not None:
-        from google.adk.utils.context_utils import Aclosing
-
-        sub_ctx = parent_ctx.model_copy(update={"user_content": content})
-        async with Aclosing(judge_agent.run_async(sub_ctx)) as agen:
-            async for event in agen:
-                events.append(event)
-                if adk_event_callback is not None:
-                    res = adk_event_callback(event)
-                    if asyncio.iscoroutine(res):
-                        await res
-                ev_content = getattr(event, "content", None)
-                parts = getattr(ev_content, "parts", None) or []
-                for part in parts:
-                    txt = getattr(part, "text", None)
-                    if txt and not getattr(part, "thought", False):
-                        final_texts.append(txt)
-    else:
-        session_service = InMemorySessionService()
-        app_name = "gcp_task_novelty_judge"
-        runner = Runner(agent=judge_agent, app_name=app_name, session_service=session_service)
-        session = await session_service.create_session(app_name=app_name, user_id="novelty_judge")
-
-        async for event in runner.run_async(
-            user_id="novelty_judge",
-            session_id=session.id,
-            new_message=content,
-        ):
-            events.append(event)
-            ev_content = getattr(event, "content", None)
-            parts = getattr(ev_content, "parts", None) or []
-            for part in parts:
-                txt = getattr(part, "text", None)
-                if txt and not getattr(part, "thought", False):
-                    final_texts.append(txt)
-
-    final_text = "".join(final_texts).strip()
-    if not final_text:
+) -> tuple[NoveltyJudgment, Any]:
+    """Execute GcpTaskNoveltyJudgeAgent via the shared official ADK sub-agent runtime."""
+    res = await invoke_adk_agent(
+        judge_agent,
+        prompt,
+        app_name="gcp_task_novelty_judge",
+        user_id="novelty_judge",
+        parent_ctx=parent_ctx,
+        adk_event_callback=adk_event_callback,
+    )
+    if isinstance(res.state_output, NoveltyJudgment):
+        return res.state_output, res
+    if isinstance(res.state_output, dict):
+        return NoveltyJudgment.model_validate(res.state_output), res
+    if isinstance(res.state_output, str) and res.state_output.strip():
+        return NoveltyJudgment.model_validate_json(res.state_output), res
+    if not res.final_text:
         raise ValueError("GcpTaskNoveltyJudgeAgent returned empty output.")
-
-    guard = getattr(judge_agent, "tool_guard", None)
-    raw_mu = getattr(guard, "model_usage", None) if guard is not None else None
-    model_usage = dict(raw_mu) if isinstance(raw_mu, dict) and raw_mu.get("cycles", 0) > 0 else None
-    judgment = NoveltyJudgment.model_validate_json(final_text)
-    return judgment, SimpleNamespace(events=events, final_text=final_text, model_usage=model_usage)
+    return NoveltyJudgment.model_validate_json(res.final_text), res
 
 
 async def judge_concept_novelty(

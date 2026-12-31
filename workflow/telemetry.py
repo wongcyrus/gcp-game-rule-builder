@@ -381,7 +381,9 @@ def extract_detailed_usage(result: Any) -> dict[str, int]:
     # Prefer native ADK after_model_callback accumulation (model_usage) when cycles > 0 (zero double-counting)
     model_usage = _read_field(result, "model_usage")
     if model_usage is None:
-        guard = _read_field(result, "tool_guard") or _read_field(result, "tool_hooks")
+        from agents.adk_runtime import get_agent_guard
+
+        guard = get_agent_guard(result)
         if guard is not None:
             model_usage = _read_field(guard, "model_usage")
     if isinstance(model_usage, dict) and _safe_int(model_usage.get("cycles")) > 0:

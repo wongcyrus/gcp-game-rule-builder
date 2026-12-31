@@ -19,6 +19,12 @@ from types import SimpleNamespace
 from typing import Any
 import uuid
 
+from agents.adk_runtime import (
+    get_agent_guard,
+    get_agent_skill_names,
+    invoke_adk_agent,
+    reset_agent_guard,
+)
 from agents.config import (
     ADK_CONFIG,
     ENABLE_CURRICULUM_PLANNER,
@@ -41,12 +47,11 @@ from agents.gcp_task_novelty_judge_agent import create_novelty_judge_agent
 from agents.gcp_task_reviewer_agent import (
     TaskFairnessReview,
     create_reviewer_agent,
-    review_task_fairness,
+    review_task_fairness_async,
 )
 from agents.gcp_task_validator import validate_task_directory
 from agents.mcp_tools import close_mcp_toolsets, create_builder_toolsets
 from agents.pytest_runner import run_task_pytest
-from agents.skill_loader import AgentSkillsBundle
 from agents.task_dedup import (
     CURRICULUM_SERVICES,
     EmbeddingStore,
@@ -176,10 +181,7 @@ class GracefulStopController:
 
 def _reset_agent_guard(agent: Any) -> None:
     """Reset per-turn tool-guard counters on an ADK agent."""
-    for attr in ("tool_guard", "tool_hooks"):
-        guard = getattr(agent, attr, None)
-        if guard is not None and hasattr(guard, "reset_turn_counters"):
-            guard.reset_turn_counters()
+    reset_agent_guard(agent)
 
 
 async def _invoke_adk_agent(
@@ -190,66 +192,26 @@ async def _invoke_adk_agent(
     parent_ctx: Any = None,
     adk_event_callback: Callable[[Any], Any] | None = None,
 ) -> Any:
-    """Invoke an ADK LlmAgent natively via sub_agent.run_async(ctx) or standalone Runner."""
+    """Invoke an ADK LlmAgent via the shared official ADK runtime (or callable in unit tests)."""
     is_adk_agent = (
         hasattr(agent, "model")
         and hasattr(agent, "name")
         and not callable(agent)
     )
     if is_adk_agent:
-        from google.genai import types
-
-        content = types.Content(role="user", parts=[types.Part(text=prompt)])
-        events: list[Any] = []
-        texts: list[str] = []
-
-        if parent_ctx is not None:
-            from google.adk.utils.context_utils import Aclosing
-
-            sub_ctx = parent_ctx.model_copy(update={"user_content": content})
-            async with Aclosing(agent.run_async(sub_ctx)) as agen:
-                async for event in agen:
-                    events.append(event)
-                    if adk_event_callback is not None:
-                        cb_res = adk_event_callback(event)
-                        if inspect.isawaitable(cb_res):
-                            await cb_res
-                    ev_content = getattr(event, "content", None)
-                    parts = getattr(ev_content, "parts", None) or []
-                    for part in parts:
-                        txt = getattr(part, "text", None)
-                        if txt and not getattr(part, "thought", False):
-                            texts.append(txt)
-        else:
-            from google.adk.runners import Runner
-            from google.adk.sessions import InMemorySessionService
-
-            session_service = InMemorySessionService()
-            app_name = "gcp_game_rule_builder"
-            user_id = "workflow"
-            session_id = f"{session_prefix}-{uuid.uuid4().hex[:12]}"
-            await session_service.create_session(
-                app_name=app_name, user_id=user_id, session_id=session_id
-            )
-            runner = Runner(
-                agent=agent,
-                app_name=app_name,
-                session_service=session_service,
-            )
-            async for event in runner.run_async(
-                user_id=user_id, session_id=session_id, new_message=content
-            ):
-                events.append(event)
-                ev_content = getattr(event, "content", None)
-                parts = getattr(ev_content, "parts", None) or []
-                for part in parts:
-                    txt = getattr(part, "text", None)
-                    if txt and not getattr(part, "thought", False):
-                        texts.append(txt)
-        guard = getattr(agent, "tool_guard", None) or getattr(agent, "tool_hooks", None)
-        raw_mu = getattr(guard, "model_usage", None) if guard is not None else None
-        model_usage = dict(raw_mu) if isinstance(raw_mu, dict) and raw_mu.get("cycles", 0) > 0 else None
-        return SimpleNamespace(events=events, text="\n".join(texts), model_usage=model_usage)
+        res = await invoke_adk_agent(
+            agent,
+            prompt,
+            app_name="gcp_game_rule_builder",
+            user_id=session_prefix,
+            parent_ctx=parent_ctx,
+            adk_event_callback=adk_event_callback,
+        )
+        return SimpleNamespace(
+            events=res.events,
+            text=res.final_text,
+            model_usage=res.model_usage,
+        )
 
     if callable(agent):
         res = agent(prompt)
@@ -324,12 +286,11 @@ def _attach_live_tool_hooks(
 ) -> None:
     if agent is None or live_tracer is None:
         return
-    for attr in ("tool_guard", "tool_hooks"):
-        guard = getattr(agent, attr, None)
-        if guard is not None and hasattr(guard, "set_event_callback"):
-            guard.set_event_callback(
-                lambda ev_type, data: live_tracer.emit(ev_type, role=role, **data)
-            )
+    guard = get_agent_guard(agent)
+    if guard is not None and hasattr(guard, "set_event_callback"):
+        guard.set_event_callback(
+            lambda ev_type, data: live_tracer.emit(ev_type, role=role, **data)
+        )
 
 
 def _emit_usage_event(live_tracer: LiveProgressTracer | None, rec: Any) -> None:
@@ -792,15 +753,12 @@ async def run_single_task_workflow(
                             _reset_agent_guard(reviewer_agent)
 
                         async def _run_review() -> tuple[TaskFairnessReview, Any]:
-                            res = review_task_fairness(
+                            return await review_task_fairness_async(
                                 reviewer_agent,
                                 task_dir,
                                 parent_ctx=parent_ctx,
                                 adk_event_callback=adk_event_callback,
                             )
-                            if inspect.isawaitable(res):
-                                return await res
-                            return res
 
                         review, review_raw = await async_call_with_transient_vertex_retry(
                             _run_review,
@@ -808,7 +766,7 @@ async def run_single_task_workflow(
                             label=f"reviewer[{state.task_id}#a{attempt_num}]",
                         )
                     if usage_tracker is not None:
-                        rev_guard = getattr(reviewer_agent, "tool_guard", None) or getattr(reviewer_agent, "tool_hooks", None)
+                        rev_guard = get_agent_guard(reviewer_agent)
                         rev_mu = getattr(rev_guard, "model_usage", None) if rev_guard is not None else None
                         rev_usage_payload = (
                             SimpleNamespace(model_usage=dict(rev_mu), events=getattr(review_raw, "events", None))
@@ -1226,8 +1184,34 @@ async def run_workflow(
     end_status = "completed"
     end_reason = "Reached max iterations"
     cumulative_cost_usd = 0.0
-    recent_run_services: list[str] = []
+    session_state: dict[str, Any] | None = None
+    if cfg.invocation_context is not None:
+        sess = getattr(cfg.invocation_context, "session", None)
+        raw_state = getattr(sess, "state", None)
+        if isinstance(raw_state, dict):
+            session_state = raw_state
+
+    recent_run_services: list[str] = (
+        [str(s) for s in session_state.get("recent_run_services", []) if str(s).strip()]
+        if session_state is not None
+        else []
+    )
     planned_slots: list[CurriculumSlot] = []
+    if session_state is not None:
+        for raw_slot in session_state.get("planned_slots", []) or []:
+            try:
+                if isinstance(raw_slot, CurriculumSlot):
+                    planned_slots.append(raw_slot)
+                elif isinstance(raw_slot, dict):
+                    planned_slots.append(CurriculumSlot.model_validate(raw_slot))
+            except Exception:
+                pass
+
+    def _sync_adk_session_state() -> None:
+        if session_state is not None:
+            session_state["planned_slots"] = [s.model_dump() for s in planned_slots]
+            session_state["recent_run_services"] = list(recent_run_services)
+
     builder_toolsets: list[Any] = []
     try:
         with GracefulStopController(cfg.stop_file) as stop_ctrl:
@@ -1265,12 +1249,12 @@ async def run_workflow(
                     skill_tags=skill_tags,
                 )
                 reviewer_agent = create_reviewer_agent() if ENABLE_FAIRNESS_REVIEW else None
-            skills_bundle = getattr(generator_agent, "skills_bundle", None)
-            if isinstance(skills_bundle, AgentSkillsBundle):
+            loaded_skills = get_agent_skill_names(generator_agent)
+            if loaded_skills:
                 logger.info(
-                    "Loaded ADK AgentSkills: local=%s, official=%s",
-                    skills_bundle.local_skill_names,
-                    skills_bundle.official_skill_names,
+                    "Loaded ADK AgentSkills (%d): %s",
+                    len(loaded_skills),
+                    loaded_skills,
                 )
 
             _attach_live_tool_hooks(idea_agent, live_tracer, "idea")
@@ -1389,6 +1373,7 @@ async def run_workflow(
                                             result=planner_resp,
                                         )
                                     planned_slots.extend(plan.slots)
+                                    _sync_adk_session_state()
                                     logger.info(
                                         "CurriculumPlannerAgent planned %d slot(s): %s",
                                         len(plan.slots),
@@ -1408,6 +1393,7 @@ async def run_workflow(
                                     )
                             if planned_slots:
                                 current_slot = planned_slots.pop(0)
+                                _sync_adk_session_state()
 
                         def _on_idea_retry(*_args: Any) -> None:
                             _reset_agent_guard(idea_agent)
@@ -1530,6 +1516,7 @@ async def run_workflow(
                     _record_recent_services(
                         recent_run_services, _extract_concept_curriculum_services(concept)
                     )
+                    _sync_adk_session_state()
                     task_dir = PATHS.game_root / variation.task_id
                     task_dir_preexisting = task_dir.exists()
                     live_tracer.emit(
@@ -1878,3 +1865,106 @@ def parse_args(argv: list[str] | None = None) -> WorkflowRuntimeConfig:
         web_ui=args.web_ui,
         web_port=args.web_port,
     )
+
+
+async def run_workflow_via_adk_runner(
+    config: WorkflowRuntimeConfig | None = None,
+) -> Any:
+    """Execute the workflow through an official Google ADK BaseAgent + Runner + session.state."""
+    import asyncio
+    from collections.abc import AsyncGenerator
+    from dataclasses import replace
+
+    from google.adk.agents import BaseAgent
+    from google.adk.events import Event, EventActions
+    from google.adk.runners import Runner
+    from google.adk.sessions import InMemorySessionService
+    from google.genai import types
+
+    cfg = config or WorkflowRuntimeConfig()
+    builder_toolsets: list[Any] = []
+    if cfg.prebuilt_agents:
+        prebuilt = dict(cfg.prebuilt_agents)
+    else:
+        builder_toolsets = create_builder_toolsets(enable_google_docs=ENABLE_GOOGLE_DOCS_MCP)
+        skill_tags = cfg.focus_services or None
+        prebuilt = {
+            "idea": create_idea_agent(),
+            "generator": create_generator_agent(mcp_tools=builder_toolsets, skill_tags=skill_tags),
+            "fixer": create_fixer_agent(mcp_tools=builder_toolsets, skill_tags=skill_tags),
+        }
+        if ENABLE_CURRICULUM_PLANNER:
+            prebuilt["curriculum_planner"] = create_curriculum_planner_agent()
+        if ENABLE_NOVELTY_JUDGE:
+            prebuilt["novelty_judge"] = create_novelty_judge_agent()
+        if ENABLE_FAIRNESS_REVIEW:
+            prebuilt["reviewer"] = create_reviewer_agent()
+
+    sub_agents = [
+        a for a in prebuilt.values() if isinstance(a, BaseAgent)
+    ]
+    result_holder: dict[str, Any] = {}
+
+    class _CliAdkWorkflowAgent(BaseAgent):
+        async def _run_async_impl(self, ctx: Any) -> AsyncGenerator[Event, None]:
+            loop = asyncio.get_running_loop()
+            queue: asyncio.Queue[Event | None] = asyncio.Queue()
+
+            def _on_adk_event(ev: Event) -> None:
+                loop.call_soon_threadsafe(queue.put_nowait, ev)
+
+            bound_cfg = replace(
+                cfg,
+                prebuilt_agents=prebuilt,
+                invocation_context=ctx,
+                adk_event_callback=_on_adk_event,
+            )
+            task = asyncio.create_task(run_workflow(bound_cfg))
+            task.add_done_callback(lambda _t: loop.call_soon_threadsafe(queue.put_nowait, None))
+
+            while True:
+                ev = await queue.get()
+                if ev is None:
+                    break
+                yield ev
+
+            summary = await task
+            result_holder["summary"] = summary
+            status_val = (
+                summary.get("status", "completed")
+                if isinstance(summary, dict)
+                else "completed"
+            )
+            yield Event(
+                invocation_id=ctx.invocation_id,
+                author=self.name,
+                content=types.Content(
+                    role="model",
+                    parts=[types.Part.from_text(text=f"Workflow finished: {status_val}")],
+                ),
+                actions=EventActions(state_delta={"status": status_val}),
+            )
+
+    root = _CliAdkWorkflowAgent(
+        name="gcp_rule_builder_workflow",
+        description="CLI Google ADK BaseAgent executing all 6 sub_agents on a shared InvocationContext.",
+        sub_agents=sub_agents,
+    )
+    session_service = InMemorySessionService()
+    app_name = "gcp_game_rule_builder"
+    user_id = "cli"
+    session_id = f"run-{uuid.uuid4().hex[:12]}"
+    await session_service.create_session(app_name=app_name, user_id=user_id, session_id=session_id)
+    runner = Runner(agent=root, app_name=app_name, session_service=session_service)
+    prompt = cfg.direction or "Run GCP Game Rule Builder workflow"
+    try:
+        async for _event in runner.run_async(
+            user_id=user_id,
+            session_id=session_id,
+            new_message=types.Content(role="user", parts=[types.Part.from_text(text=prompt)]),
+        ):
+            pass
+    finally:
+        await close_mcp_toolsets(builder_toolsets)
+
+    return result_holder.get("summary", {})

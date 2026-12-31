@@ -13,12 +13,11 @@ import uuid
 
 from pydantic import ValidationError
 
+from agents.adk_runtime import get_agent_guard, invoke_adk_agent, reset_agent_guard
 from agents.gcp_curriculum_planner_agent import CurriculumSlot
 from agents.gcp_task_idea_agent import (
     GcpTaskConcept,
     TaskIdeasMemory,
-    clear_last_saved_concept,
-    get_last_saved_concept,
 )
 from agents.gcp_task_novelty_judge_agent import (
     NoveltyJudgment,
@@ -451,72 +450,35 @@ async def _run_adk_idea_agent(
     *,
     parent_ctx: Any = None,
     adk_event_callback: Any = None,
-) -> tuple[GcpTaskConcept | None, list[Any]]:
-    """Run a Google ADK LlmAgent natively on parent_ctx or with a fresh InMemorySessionService."""
-    from google.genai import types
+) -> tuple[GcpTaskConcept | None, Any]:
+    """Run GcpTaskIdeaAgent via the shared official ADK sub-agent runtime."""
+    res = await invoke_adk_agent(
+        idea_agent,
+        prompt,
+        app_name="gcp_game_rule_builder",
+        user_id="workflow",
+        parent_ctx=parent_ctx,
+        adk_event_callback=adk_event_callback,
+    )
+    if isinstance(res.state_output, GcpTaskConcept) and res.state_output.variations:
+        return res.state_output, res
+    if isinstance(res.state_output, dict):
+        try:
+            parsed_state = GcpTaskConcept.model_validate(res.state_output)
+            if parsed_state.variations:
+                return parsed_state, res
+        except Exception:
+            pass
+    if isinstance(res.state_output, str) and res.state_output.strip():
+        parsed_state_str = _parse_concept_from_text(res.state_output)
+        if parsed_state_str is not None and parsed_state_str.variations:
+            return parsed_state_str, res
 
-    content = types.Content(role="user", parts=[types.Part(text=prompt)])
-    events: list[Any] = []
-    final_texts: list[str] = []
-
-    if parent_ctx is not None:
-        from google.adk.utils.context_utils import Aclosing
-
-        sub_ctx = parent_ctx.model_copy(update={"user_content": content})
-        async with Aclosing(idea_agent.run_async(sub_ctx)) as agen:
-            async for event in agen:
-                events.append(event)
-                if adk_event_callback is not None:
-                    res = adk_event_callback(event)
-                    if inspect.isawaitable(res):
-                        await res
-                ev_content = getattr(event, "content", None)
-                parts = getattr(ev_content, "parts", None) or []
-                for part in parts:
-                    txt = getattr(part, "text", None)
-                    if txt and not getattr(part, "thought", False):
-                        final_texts.append(txt)
-    else:
-        from google.adk.runners import Runner
-        from google.adk.sessions import InMemorySessionService
-
-        session_service = InMemorySessionService()
-        app_name = "gcp_game_rule_builder"
-        user_id = "workflow"
-        session_id = f"idea-{uuid.uuid4().hex[:12]}"
-        await session_service.create_session(
-            app_name=app_name, user_id=user_id, session_id=session_id
-        )
-        runner = Runner(
-            agent=idea_agent,
-            app_name=app_name,
-            session_service=session_service,
-        )
-        async for event in runner.run_async(
-            user_id=user_id, session_id=session_id, new_message=content
-        ):
-            events.append(event)
-            ev_content = getattr(event, "content", None)
-            parts = getattr(ev_content, "parts", None) or []
-            for part in parts:
-                txt = getattr(part, "text", None)
-                if txt and not getattr(part, "thought", False):
-                    final_texts.append(txt)
-
-    for text in reversed(final_texts):
-        parsed = _parse_concept_from_text(text)
+    if res.final_text:
+        parsed = _parse_concept_from_text(res.final_text)
         if parsed is not None and parsed.variations:
-            return parsed, events
-
-    if len(final_texts) > 1:
-        parsed_joined = _parse_concept_from_text("\n".join(final_texts))
-        if parsed_joined is not None and parsed_joined.variations:
-            return parsed_joined, events
-
-    saved = get_last_saved_concept()
-    if saved is not None and saved.variations:
-        return saved, events
-    return None, events
+            return parsed, res
+    return None, res
 
 
 async def _invoke_idea_agent_once(
@@ -527,8 +489,6 @@ async def _invoke_idea_agent_once(
     adk_event_callback: Any = None,
 ) -> tuple[GcpTaskConcept | None, Any | None]:
     """Invoke an ADK LlmAgent (or mock callable/structured_output in unit tests) with fresh state."""
-    clear_last_saved_concept()
-
     # Real Google ADK LlmAgent (has name & model / instruction, not a plain test callable)
     is_adk_agent = (
         hasattr(idea_agent, "model")
@@ -537,7 +497,7 @@ async def _invoke_idea_agent_once(
     )
     if is_adk_agent:
         try:
-            concept, events = await _run_adk_idea_agent(
+            concept, res = await _run_adk_idea_agent(
                 idea_agent,
                 prompt,
                 parent_ctx=parent_ctx,
@@ -548,14 +508,11 @@ async def _invoke_idea_agent_once(
                 "ADK idea agent output_schema validation failed (likely truncated JSON); will retry: %s",
                 exc,
             )
-            guard = getattr(idea_agent, "tool_guard", None) or getattr(idea_agent, "tool_hooks", None)
+            guard = get_agent_guard(idea_agent)
             raw_mu = getattr(guard, "model_usage", None) if guard is not None else None
             model_usage = dict(raw_mu) if isinstance(raw_mu, dict) and raw_mu.get("cycles", 0) > 0 else None
             return None, SimpleNamespace(events=[], model_usage=model_usage)
-        guard = getattr(idea_agent, "tool_guard", None) or getattr(idea_agent, "tool_hooks", None)
-        raw_mu = getattr(guard, "model_usage", None) if guard is not None else None
-        model_usage = dict(raw_mu) if isinstance(raw_mu, dict) and raw_mu.get("cycles", 0) > 0 else None
-        return concept, SimpleNamespace(events=events, model_usage=model_usage)
+        return concept, res
 
     if callable(idea_agent):
         if _callable_accepts_structured_output_model(idea_agent):
@@ -570,9 +527,6 @@ async def _invoke_idea_agent_once(
         structured = getattr(agent_resp, "structured_output", None)
         if isinstance(structured, GcpTaskConcept) and structured.variations:
             return structured, agent_resp
-        saved = get_last_saved_concept()
-        if saved is not None and saved.variations:
-            return saved, agent_resp
         return None, agent_resp
 
     if hasattr(idea_agent, "structured_output"):
@@ -738,10 +692,7 @@ async def generate_task_idea(
     rejection_feedback = ""
     last_reason = "no valid concept produced"
     for attempt in range(1, max_attempts + 1):
-        for attr in ("tool_guard", "tool_hooks"):
-            guard = getattr(idea_agent, attr, None)
-            if guard is not None and hasattr(guard, "reset_turn_counters"):
-                guard.reset_turn_counters()
+        reset_agent_guard(idea_agent)
         prompt = base_prompt + rejection_feedback
         candidate, agent_resp = await _invoke_idea_agent_once(
             idea_agent,
@@ -908,10 +859,7 @@ async def generate_task_idea(
         reject_reason = novelty.reason
 
         if use_judge and novelty.needs_judge:
-            for attr in ("tool_guard", "tool_hooks"):
-                jguard = getattr(novelty_judge_agent, attr, None)
-                if jguard is not None and hasattr(jguard, "reset_turn_counters"):
-                    jguard.reset_turn_counters()
+            reset_agent_guard(novelty_judge_agent)
             try:
                 judgment, judge_resp = await judge_concept_novelty(
                     novelty_judge_agent,

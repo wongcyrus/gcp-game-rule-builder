@@ -72,7 +72,7 @@ def create_fixer_agent(
         tags=skill_tags,
     )
     prompt = get_fixer_instructions(resolved_skills.instructions_prompt)
-    agent = LlmAgent(
+    return LlmAgent(
         name="GcpTaskFixerAgent",
         model=resolved_model,
         instruction=lambda _ctx, text=prompt: text,
@@ -83,6 +83,3 @@ def create_fixer_agent(
         after_tool_callback=tool_guard.after_tool_callback,
         after_model_callback=tool_guard.after_model_callback,
     )
-    object.__setattr__(agent, "tool_guard", tool_guard)
-    object.__setattr__(agent, "skills_bundle", resolved_skills)
-    return agent

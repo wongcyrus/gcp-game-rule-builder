@@ -1,19 +1,15 @@
 """Batch GCP Curriculum Gap Planner Agent (Google ADK)."""
 from __future__ import annotations
 
-import asyncio
 from collections import Counter, defaultdict
 from collections.abc import Sequence
 import inspect
-from types import SimpleNamespace
 from typing import Any, Literal
 
 from google.adk.agents import LlmAgent
-from google.adk.runners import Runner
-from google.adk.sessions import InMemorySessionService
-from google.genai import types
 from pydantic import BaseModel, Field, model_validator
 
+from agents.adk_runtime import invoke_adk_agent
 from agents.config import ADK_CONFIG
 from agents.logging_middleware import AdkToolGuardMiddleware
 
@@ -154,7 +150,7 @@ def create_curriculum_planner_agent(
     ADK_CONFIG.validate_vertex_env()
     resolved_model = model or ADK_CONFIG.get_model_id_for_role("curriculum_planner")
     tool_guard = middleware or AdkToolGuardMiddleware()
-    agent = LlmAgent(
+    return LlmAgent(
         name="GcpCurriculumPlannerAgent",
         model=resolved_model,
         instruction=lambda _ctx, text=CURRICULUM_PLANNER_INSTRUCTIONS: text,
@@ -167,8 +163,6 @@ def create_curriculum_planner_agent(
         after_tool_callback=tool_guard.after_tool_callback,
         after_model_callback=tool_guard.after_model_callback,
     )
-    object.__setattr__(agent, "tool_guard", tool_guard)
-    return agent
 
 
 def format_curriculum_planner_prompt(
@@ -254,57 +248,25 @@ async def _run_adk_planner_async(
     *,
     parent_ctx: Any = None,
     adk_event_callback: Any = None,
-) -> tuple[CurriculumPlan, SimpleNamespace]:
-    """Run GcpCurriculumPlannerAgent natively on parent_ctx or a fresh InMemorySessionService."""
-    content = types.Content(role="user", parts=[types.Part.from_text(text=prompt)])
-    events: list[Any] = []
-    final_texts: list[str] = []
-
-    if parent_ctx is not None:
-        from google.adk.utils.context_utils import Aclosing
-
-        sub_ctx = parent_ctx.model_copy(update={"user_content": content})
-        async with Aclosing(planner_agent.run_async(sub_ctx)) as agen:
-            async for event in agen:
-                events.append(event)
-                if adk_event_callback is not None:
-                    res = adk_event_callback(event)
-                    if asyncio.iscoroutine(res):
-                        await res
-                ev_content = getattr(event, "content", None)
-                parts = getattr(ev_content, "parts", None) or []
-                for part in parts:
-                    txt = getattr(part, "text", None)
-                    if txt and not getattr(part, "thought", False):
-                        final_texts.append(txt)
-    else:
-        session_service = InMemorySessionService()
-        app_name = "gcp_curriculum_planner"
-        runner = Runner(agent=planner_agent, app_name=app_name, session_service=session_service)
-        session = await session_service.create_session(app_name=app_name, user_id="curriculum_planner")
-
-        async for event in runner.run_async(
-            user_id="curriculum_planner",
-            session_id=session.id,
-            new_message=content,
-        ):
-            events.append(event)
-            ev_content = getattr(event, "content", None)
-            parts = getattr(ev_content, "parts", None) or []
-            for part in parts:
-                txt = getattr(part, "text", None)
-                if txt and not getattr(part, "thought", False):
-                    final_texts.append(txt)
-
-    final_text = "".join(final_texts).strip()
-    if not final_text:
+) -> tuple[CurriculumPlan, Any]:
+    """Run GcpCurriculumPlannerAgent via the shared official ADK sub-agent runtime."""
+    res = await invoke_adk_agent(
+        planner_agent,
+        prompt,
+        app_name="gcp_curriculum_planner",
+        user_id="curriculum_planner",
+        parent_ctx=parent_ctx,
+        adk_event_callback=adk_event_callback,
+    )
+    if isinstance(res.state_output, CurriculumPlan):
+        return res.state_output, res
+    if isinstance(res.state_output, dict):
+        return CurriculumPlan.model_validate(res.state_output), res
+    if isinstance(res.state_output, str) and res.state_output.strip():
+        return CurriculumPlan.model_validate_json(res.state_output), res
+    if not res.final_text:
         raise ValueError("GcpCurriculumPlannerAgent returned empty output.")
-
-    guard = getattr(planner_agent, "tool_guard", None)
-    raw_mu = getattr(guard, "model_usage", None) if guard is not None else None
-    model_usage = dict(raw_mu) if isinstance(raw_mu, dict) and raw_mu.get("cycles", 0) > 0 else None
-    plan = CurriculumPlan.model_validate_json(final_text)
-    return plan, SimpleNamespace(events=events, final_text=final_text, model_usage=model_usage)
+    return CurriculumPlan.model_validate_json(res.final_text), res
 
 
 async def plan_curriculum_slots(

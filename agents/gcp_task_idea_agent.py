@@ -80,36 +80,6 @@ IDEA_AGENT_INSTRUCTIONS = (
 )
 
 
-_last_saved_concept: GcpTaskConcept | None = None
-
-
-def clear_last_saved_concept() -> None:
-    global _last_saved_concept
-    _last_saved_concept = None
-
-
-def get_last_saved_concept() -> GcpTaskConcept | None:
-    return _last_saved_concept
-
-
-def save_gcp_task_concept(
-    concept: str,
-    tags: list[str],
-    description: str,
-    variations: list[dict[str, Any]],
-) -> dict[str, Any]:
-    """Save a GCP task concept with 3 difficulty variations."""
-    global _last_saved_concept
-    parsed = GcpTaskConcept(
-        concept=concept,
-        tags=tags,
-        description=description,
-        variations=[TaskVariation(**v) for v in variations],
-    )
-    _last_saved_concept = parsed
-    return {"status": "saved", "concept": parsed.concept, "variation_count": len(parsed.variations)}
-
-
 @dataclass
 class TaskIdeasMemory:
     """Persists generated and failed GCP task concepts across sessions."""
@@ -249,7 +219,7 @@ def create_idea_agent(
     agent_tools: list[Any] = list(tools) if tools else []
     prompt = get_idea_instructions(skills_hint=skills_hint)
 
-    agent = LlmAgent(
+    return LlmAgent(
         name="GcpTaskIdeaAgent",
         model=resolved_model,
         instruction=lambda _ctx, text=prompt: text,
@@ -262,5 +232,3 @@ def create_idea_agent(
         after_tool_callback=tool_guard.after_tool_callback,
         after_model_callback=tool_guard.after_model_callback,
     )
-    object.__setattr__(agent, "tool_guard", tool_guard)
-    return agent
