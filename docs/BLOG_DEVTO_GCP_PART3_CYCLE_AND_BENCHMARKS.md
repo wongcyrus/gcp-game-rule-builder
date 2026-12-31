@@ -21,7 +21,7 @@ cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/m
 ## TL;DR
 
 - **`$0.258780` for one live-verified task (`164_uptime_check_create`):** Zero Fixer retries, 16 coordinated artifacts, and full 3-mode live `pytest` verification (`full` PASS, `skip` FAIL, `wrong` FAIL).
-- **Proven sweep reliability:** `19/19` (`100%`) tasks passed independent 2-mode sweeps (`$8.80` total); post-fix zero-shot accuracy jumped from **`52.6% → 80.0%`** (`$0.3681 / task`).
+- **Proven sweep reliability (`93.7%` at scale):** `19/19` (`100%`) tasks passed independent 2-mode sweeps (`$8.80`); post-fix zero-shot accuracy jumped **`52.6% → 80.0%`**; and our **`$80` production run** added **`104 / 111` (`93.7%`)** verified tasks—bringing the bank to **`226` live-verified GCP tasks** (`196` private + `30` public).
 - **End-to-end course economics:** Build 50 tasks once for `~$13–$16`, then run 100 active students for `~$15.15 / mo` (`~$0.15 / student`).
 
 ![TL;DR Infographic showing exact $0.258780 cost breakdown, 19/19 sweep benchmarks, 80% zero-shot rate, and 100-student economics](https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/tldr_part5_cycle_benchmarks.jpg)
@@ -250,9 +250,9 @@ At 145–160 private tasks, we measured three sequential Loop 1 architectures li
 > [!TIP]
 > Pairing **vector retrieval** (fast `$0` pre-filter) with two focused Flash agents — a **batch `CurriculumPlanner`** (`$0.006`/task amortized) and a **gray-zone `NoveltyJudge`** (`$0.008–$0.012`/call) — beat tuning static cosine thresholds on both cost and curriculum diversity once the library scaled past 150 tasks.
 
-### Production Scale-Up: The `$80` Run (`104` New Verified Tasks at `93.7%` Pass Rate, `225` Total Tasks)
+### Production Scale-Up: The `$80` Run (`104` New Verified Tasks at `93.7%` Pass Rate, `226` Total Tasks)
 
-Following the 3-Agent Loop 1 upgrade (`GcpCurriculumPlannerAgent` + compact `GcpTaskIdeaAgent` + `GcpTaskNoveltyJudgeAgent`), we ran a continuous **`~$80 USD` autonomous batch (`tasks 392–731` on Dec 30–31)** that scaled our verified repository bank to **`225` live-verified GCP tasks** (`195` in private `game01` + `30` in public `game01`/`game02`):
+Following the 3-Agent Loop 1 upgrade (`GcpCurriculumPlannerAgent` + compact `GcpTaskIdeaAgent` + `GcpTaskNoveltyJudgeAgent`), we ran a continuous **`~$80 USD` autonomous batch (`tasks 392–731` on Dec 30–31)** that scaled our verified repository bank to **`226` live-verified GCP tasks** (`196` in private `game01` + `30` in public `game01`/`game02`):
 
 | `$80` Production Batch Metric (`Tasks 392–731`) | Result | Engineering Takeaway |
 | :--- | :--- | :--- |
@@ -265,15 +265,15 @@ Following the 3-Agent Loop 1 upgrade (`GcpCurriculumPlannerAgent` + compact `Gcp
 ### End-to-End Economics for a 100-Student Course
 Combining the **offline curriculum generator** (Parts 3–5) with the **serverless game runtime** (Parts 1–2):
 - **Build 50 live-verified GCP tasks once:** `~$13–$16` one-time (`~$0.26–$0.31/task`, or `~$0.13–$0.16` per student).
-- **Run 100 active students (`2,000` live lab runs/month) with on-device Gemma 4 AI Tutor:** `~$15.15/month` with GCP free tier (`~$21.30/month` pure pay-as-you-go), or **`~$0.15–$0.21` per student/month** (full breakdown in Part 2 & `hkiit-cloud-guardians/docs/RUNNING_COST_100_STUDENTS.md`).
+- **Run 100 active students (`2,000` live lab runs/month) with on-device Gemma 4 AI Tutor:** `~$15.15/month` with GCP free tier (`~$21.30/month` pure pay-as-you-go), or **`~$0.15–$0.21` per student/month** (full breakdown in Part 2 & [`hkiit-cloud-guardians/docs/RUNNING_COST_100_STUDENTS.md`](https://github.com/wongcyrus/hkiit-cloud-guardians/blob/main/docs/RUNNING_COST_100_STUDENTS.md)).
 
 ***
 
 ## Try It Yourself (Repositories)
+- **Game & Grader Repo**: [`wongcyrus/hkiit-cloud-guardians`](https://github.com/wongcyrus/hkiit-cloud-guardians)
 - **Generator & ADK Agents**: [`wongcyrus/gcp-game-rule-builder`](https://github.com/wongcyrus/gcp-game-rule-builder)
 - **Sample Grader Runtime & Tasks**: [`wongcyrus/gcp-game-rule-sample`](https://github.com/wongcyrus/gcp-game-rule-sample)
 - **Full 6-Min RPG & ADK Factory Showcase (EN / 粵語 / 國語)**: [Watch on YouTube (`lgXpJ5IzlJo`)](https://youtu.be/lgXpJ5IzlJo)
-- **Live ADK Web UI Demo**: [YouTube (`lgXpJ5IzlJo`)](https://youtu.be/lgXpJ5IzlJo)
 - **Live Game Demo (Chapter 1 Battle & Grading)**: [HKIIT Cloud Guardians — Real GCP Lab Battle, Gemma 4 AI Tutor & Deploy Token Certification (YouTube)](https://youtu.be/lgXpJ5IzlJo?t=44)
 
 #gde #GoogleDeveloperExperts
