@@ -3,18 +3,18 @@ title: "Part 5: One Complete $0.26 Cycle End-to-End — Real Prompts, 16 Output 
 published: false
 description: "Complete trace of task 164_uptime_check_create ($0.258780, zero Fixer retries): system prompts, all 16 generated files, 3-mode pytest outputs, and $10 vs $2 benchmark results."
 tags: gcp, terraform, testing, gde
-series: "GCP Pocket Monster RPG & Autonomous Google ADK Lab Generator"
+series: "HKIIT Cloud Guardians & Autonomous Google ADK Lab Generator"
 cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/cover_part3_gde.jpg
 ---
 
 <!-- Dev.to Publishing Note: Select the "Google Developer Experts" organization before publishing. -->
 
-{% youtube e6G1h-YtfO0 %}
+{% youtube lgXpJ5IzlJo %}
 
 > **Series Overview**:
-> - **Part 1**: *Learn Google Cloud by Playing a Pocket Monster RPG* — the gamified learning experience, 36-floor real-scale HKDI & IVE (Lee Wai Lee) Campus / HKIIT, Living GCP Architecture World, 11 Cloud Arcade mini-games, 4-trial capture battles, off-thread Gemma 4 E2B AI Tutor & 96 NPCs, campus Easter eggs, and classroom Exam Mode.
-> - **Part 2**: *Inside GCP Pocket Monster RPG* — durable Cloud Workflows grading, hardened Firebase Hosting/Identity Platform, off-thread Classic Web Worker Gemma 4 E2B WebGPU, data-driven 36-floor collision & blueprint verification, and zero-key Cross-Project IAM.
-> - **Part 3**: *Why We Built a 4-Loop GCP Learning Exercise Generator* — how tasks are autonomously created with Google ADK, fresh session isolation, and the 5-phase stateful grader lifecycle.
+> - **Part 1**: *Learn Google Cloud by Playing a Cloud Guardians RPG* — the gamified learning experience, 36-floor real-scale HKDI & IVE (Lee Wai Lee) Campus / HKIIT, Living GCP Architecture World, 11 Cloud Arcade mini-games, 4-trial capture battles, off-thread Gemma 4 E2B AI Tutor & 96 NPCs, campus Easter eggs, and classroom Exam Mode.
+> - **Part 2**: *Inside HKIIT Cloud Guardians* — durable Cloud Workflows grading, hardened Firebase Hosting/Identity Platform, off-thread Classic Web Worker Gemma 4 E2B WebGPU, data-driven 36-floor collision & blueprint verification, and zero-key Cross-Project IAM.
+> - **Part 3**: *Why We Built a 6-Agent, 4-Loop GCP Learning Exercise Generator* — how tasks are autonomously created with Google ADK, fresh session isolation, and the 5-phase stateful grader lifecycle.
 > - **Part 4**: *Inside Google ADK* — `BaseAgent` multi-agent graph streaming, native `SkillToolset` (`21` skills), `after_model_callback` FinOps, and Lean MCP (zero Terraform Docker).
 > - **Part 5 (this post)**: *One Complete `$0.26` Cycle End-to-End* — real prompts, all 16 output artifacts, and live `SkillToolset` benchmarks.
 
@@ -250,18 +250,30 @@ At 145–160 private tasks, we measured three sequential Loop 1 architectures li
 > [!TIP]
 > Pairing **vector retrieval** (fast `$0` pre-filter) with two focused Flash agents — a **batch `CurriculumPlanner`** (`$0.006`/task amortized) and a **gray-zone `NoveltyJudge`** (`$0.008–$0.012`/call) — beat tuning static cosine thresholds on both cost and curriculum diversity once the library scaled past 150 tasks.
 
+### Production Scale-Up: The `$80` Run (`104` New Verified Tasks at `93.7%` Pass Rate, `225` Total Tasks)
+
+Following the 3-Agent Loop 1 upgrade (`GcpCurriculumPlannerAgent` + compact `GcpTaskIdeaAgent` + `GcpTaskNoveltyJudgeAgent`), we ran a continuous **`~$80 USD` autonomous batch (`tasks 392–731` on Dec 30–31)** that scaled our verified repository bank to **`225` live-verified GCP tasks** (`195` in private `game01` + `30` in public `game01`/`game02`):
+
+| `$80` Production Batch Metric (`Tasks 392–731`) | Result | Engineering Takeaway |
+| :--- | :--- | :--- |
+| **End-to-End Live Pass Rate** | **`104 / 111` (`93.7%`)** | Up from `52.6%` zero-shot baseline and `80.0%` mid-scale sweep; only `7` candidates failed across 48 hours of unattended execution |
+| **All-In Cost per Verified Task** | **`~$0.77 / task`** (`~$80 / 104`) | Includes all 6 ADK agent turns, multi-turn `Fixer` retries, 3-mode live `pytest`, and the `6.3%` rejected candidates |
+| **Archetype Balance (`CurriculumPlanner`)** | **`35 debug` · `35 modify` · `34 create`** | Near-exact `1 : 1 : 1` distribution (`33.7% / 33.7% / 32.7%`) across all 104 tasks |
+| **18-Domain Coverage Expansion** | **`dns` (`10`), `cloudbuild` (`8`), `compute` (`7`)** | Plus `iam` (`36`), `vpc` (`18`), `run` (`17`), `pubsub` (`17`), `bigquery` (`12`), `storage` (`11`), `workflows` (`8`), `secretmanager` (`8`) |
+| **#1 Remaining Failure Mode (`4 / 7` fails)** | **Cloud Run Direct VPC Egress subnet lock** | Tasks `429`, `499`, `532`, and `574` passed `test_01`–`test_05` (`4 passed`) and failed **only** in `test_06_cleanup.py` (`HTTP 400: subnetwork is already being used`) because GCP holds serverless VPC egress IP locks for ~1–3 min after service deletion |
+
 ### End-to-End Economics for a 100-Student Course
 Combining the **offline curriculum generator** (Parts 3–5) with the **serverless game runtime** (Parts 1–2):
 - **Build 50 live-verified GCP tasks once:** `~$13–$16` one-time (`~$0.26–$0.31/task`, or `~$0.13–$0.16` per student).
-- **Run 100 active students (`2,000` live lab runs/month) with on-device Gemma 4 AI Tutor:** `~$15.15/month` with GCP free tier (`~$21.30/month` pure pay-as-you-go), or **`~$0.15–$0.21` per student/month** (full breakdown in Part 2 & `gcp-pocket-rpg/docs/RUNNING_COST_100_STUDENTS.md`).
+- **Run 100 active students (`2,000` live lab runs/month) with on-device Gemma 4 AI Tutor:** `~$15.15/month` with GCP free tier (`~$21.30/month` pure pay-as-you-go), or **`~$0.15–$0.21` per student/month** (full breakdown in Part 2 & `hkiit-cloud-guardians/docs/RUNNING_COST_100_STUDENTS.md`).
 
 ***
 
 ## Try It Yourself (Repositories)
 - **Generator & ADK Agents**: [`wongcyrus/gcp-game-rule-builder`](https://github.com/wongcyrus/gcp-game-rule-builder)
 - **Sample Grader Runtime & Tasks**: [`wongcyrus/gcp-game-rule-sample`](https://github.com/wongcyrus/gcp-game-rule-sample)
-- **Full 6-Min RPG & ADK Factory Showcase (EN / 粵語 / 國語)**: [Watch on YouTube (`e6G1h-YtfO0`)](https://youtu.be/e6G1h-YtfO0)
-- **Live ADK Web UI Demo**: [YouTube (`n1mRNGnTh4w`)](https://youtu.be/n1mRNGnTh4w)
-- **Live Game Demo (Quick Clip)**: [Catching Pidgey with Gemma 4 & Cloud Workflows (YouTube)](https://youtu.be/cOU2Y6K7hd4)
+- **Full 6-Min RPG & ADK Factory Showcase (EN / 粵語 / 國語)**: [Watch on YouTube (`lgXpJ5IzlJo`)](https://youtu.be/lgXpJ5IzlJo)
+- **Live ADK Web UI Demo**: [YouTube (`lgXpJ5IzlJo`)](https://youtu.be/lgXpJ5IzlJo)
+- **Live Game Demo (Chapter 1 Battle & Grading)**: [HKIIT Cloud Guardians — Real GCP Lab Battle, Gemma 4 AI Tutor & Deploy Token Certification (YouTube)](https://youtu.be/lgXpJ5IzlJo?t=44)
 
 #gde #GoogleDeveloperExperts

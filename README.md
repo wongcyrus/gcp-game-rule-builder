@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <a href="https://youtu.be/e6G1h-YtfO0">Full 6-Min RPG &amp; ADK Showcase (EN/粵/國)</a> •
-  <a href="https://youtu.be/n1mRNGnTh4w">YouTube ADK Web UI Demo</a> •
-  Part 1–2: GCP Pocket Monster RPG (Game &amp; Grader) •
+  <a href="https://youtu.be/lgXpJ5IzlJo">Full 6-Min RPG &amp; ADK Showcase (EN/粵/國)</a> •
+  <a href="https://youtu.be/lgXpJ5IzlJo">YouTube ADK Web UI Demo</a> •
+  Part 1–2: HKIIT Cloud Guardians (Game &amp; Grader) •
   <a href="docs/BLOG_DEVTO_GCP_PART1_ARCHITECTURE.md">Part 3: Generator Architecture &amp; Lifecycle</a> •
   <a href="docs/BLOG_DEVTO_GCP_PART2_ADK_CALLBACKS.md">Part 4: Inside Google ADK &amp; SkillToolset</a> •
   <a href="docs/BLOG_DEVTO_GCP_PART3_CYCLE_AND_BENCHMARKS.md">Part 5: $0.26 Cycle &amp; Benchmarks</a>
@@ -134,7 +134,7 @@ python -m pytest -q
 - **Post-Fix `$2` Trace Run**: **5 / 5** tasks passed with **80.0%** zero-shot pass rate (up from `52.6%`) and **$0.3681** average cost/task (including full `after_model_callback` Reviewer billing).
 - **160+ Task Scale-Up (`GcpCurriculumPlannerAgent` + `GcpTaskNoveltyJudgeAgent`)**: At 160+ live-verified private tasks, replacing the static `0.85` cosine gate and 49 KB flat avoid-list prompt with the 3-agent Loop 1 cut `IdeaAgent` cost **`4×–12×`** (`$0.073–$0.228 → $0.018`, `4,705 in / 1,508 out`), amortized 5-slot batch planning to **`$0.006/task`**, gated gray-zone overlaps for **`$0.008–$0.012/call`**, and unlocked brand-new cross-service tasks (`619_dns_query_logging_basic`, `622_cloudbuild_pubsub_trigger_create`, `613_cloud_tasks_oidc_create`, `616_regional_secret_residency_debug`).
 - **Deep Dive & Video**:
-  - [ADK Web UI Live Multi-Agent Demo (YouTube)](https://youtu.be/n1mRNGnTh4w)
+  - [ADK Web UI Live Multi-Agent Demo (YouTube)](https://youtu.be/lgXpJ5IzlJo)
   - [Dev.to Part 1 — Architecture, Sessions & 5-Phase Lifecycle](docs/BLOG_DEVTO_GCP_PART1_ARCHITECTURE.md)
   - [Dev.to Part 2 — Official ADK Sub-Agents, Callbacks & Bug Chronicle](docs/BLOG_DEVTO_GCP_PART2_ADK_CALLBACKS.md)
   - [Dev.to Part 3 — `$0.26` Cycle Trace, 16 Artifacts & Benchmarks](docs/BLOG_DEVTO_GCP_PART3_CYCLE_AND_BENCHMARKS.md)

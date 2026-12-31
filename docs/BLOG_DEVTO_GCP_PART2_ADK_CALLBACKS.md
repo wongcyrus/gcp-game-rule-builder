@@ -3,18 +3,18 @@ title: "Part 4: Inside Google ADK — Native SkillToolset, Multi-Agent Streaming
 published: false
 description: "How we wired 6 BaseAgent sub_agents for ADK Web UI (including CurriculumPlanner and NoveltyJudge), ADK branch isolation, native ADK SkillToolset (LAZY disclosure), after_model_callback FinOps, Lean MCP payload offloading, and fixed 11 real-world GCP/ADK bugs."
 tags: gcp, googleadk, gemini, gde
-series: "GCP Pocket Monster RPG & Autonomous Google ADK Lab Generator"
+series: "HKIIT Cloud Guardians & Autonomous Google ADK Lab Generator"
 cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/cover_part2_gde.jpg
 ---
 
 <!-- Dev.to Publishing Note: Select the "Google Developer Experts" organization before publishing. -->
 
-{% youtube n1mRNGnTh4w %}
+{% youtube lgXpJ5IzlJo %}
 
 > **Series Overview**:
-> - **Part 1**: *Learn Google Cloud by Playing a Pocket Monster RPG* — the gamified learning experience, 36-floor real-scale HKDI & IVE (Lee Wai Lee) Campus / HKIIT, Living GCP Architecture World, 11 Cloud Arcade mini-games, 4-trial capture battles, off-thread Gemma 4 E2B AI Tutor & 96 NPCs, campus Easter eggs, and classroom Exam Mode.
-> - **Part 2**: *Inside GCP Pocket Monster RPG* — durable Cloud Workflows grading, hardened Firebase Hosting/Identity Platform, off-thread Classic Web Worker Gemma 4 E2B WebGPU, data-driven 36-floor collision & blueprint verification, and zero-key Cross-Project IAM.
-> - **Part 3**: *Why We Built a 4-Loop GCP Learning Exercise Generator* — how tasks are autonomously created with Google ADK, fresh session isolation, and the 5-phase stateful grader lifecycle.
+> - **Part 1**: *Learn Google Cloud by Playing a Cloud Guardians RPG* — the gamified learning experience, 36-floor real-scale HKDI & IVE (Lee Wai Lee) Campus / HKIIT, Living GCP Architecture World, 11 Cloud Arcade mini-games, 4-trial capture battles, off-thread Gemma 4 E2B AI Tutor & 96 NPCs, campus Easter eggs, and classroom Exam Mode.
+> - **Part 2**: *Inside HKIIT Cloud Guardians* — durable Cloud Workflows grading, hardened Firebase Hosting/Identity Platform, off-thread Classic Web Worker Gemma 4 E2B WebGPU, data-driven 36-floor collision & blueprint verification, and zero-key Cross-Project IAM.
+> - **Part 3**: *Why We Built a 6-Agent, 4-Loop GCP Learning Exercise Generator* — how tasks are autonomously created with Google ADK, fresh session isolation, and the 5-phase stateful grader lifecycle.
 > - **Part 4 (this post)**: *Inside Google ADK* — `BaseAgent` multi-agent graph streaming, native `SkillToolset` (`21` skills), `after_model_callback` FinOps, and Lean MCP (zero Terraform Docker).
 > - **Part 5**: *One Complete `$0.26` Cycle End-to-End* — real prompts, all 16 output artifacts, and live `SkillToolset` benchmarks.
 
@@ -171,8 +171,8 @@ Every new agent and guardrail in this repo was born directly from a production f
 ## Repositories & Up Next in Part 5
 - **Generator Repo**: [`wongcyrus/gcp-game-rule-builder`](https://github.com/wongcyrus/gcp-game-rule-builder)
 - **Public Sample Runtime**: [`wongcyrus/gcp-game-rule-sample`](https://github.com/wongcyrus/gcp-game-rule-sample)
-- **Full 6-Min RPG & ADK Factory Showcase (EN / 粵語 / 國語)**: [Watch on YouTube (`e6G1h-YtfO0`)](https://youtu.be/e6G1h-YtfO0)
-- **Live Game Demo (Quick Clip)**: [Catching Pidgey with Gemma 4 & Cloud Workflows (YouTube)](https://youtu.be/cOU2Y6K7hd4)
+- **Full 6-Min RPG & ADK Factory Showcase (EN / 粵語 / 國語)**: [Watch on YouTube (`lgXpJ5IzlJo`)](https://youtu.be/lgXpJ5IzlJo)
+- **Live Game Demo (Chapter 1 Battle & Grading)**: [HKIIT Cloud Guardians — Real GCP Lab Battle, Gemma 4 AI Tutor & Deploy Token Certification (YouTube)](https://youtu.be/lgXpJ5IzlJo?t=44)
 
 In **Part 5**, we walk through one complete `$0.258780` cycle (`164_uptime_check_create`) with the real prompts, all 16 output files, 3-mode `pytest` transcripts, and our `19/19` + `80.0%` zero-shot benchmarks.
 
