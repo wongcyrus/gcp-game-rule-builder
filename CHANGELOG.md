@@ -4,6 +4,29 @@ All notable architecture decisions, live-run discoveries, bug fixes, and benchma
 
 ---
 
+## [2026-12-31] — 3-Agent Loop 1 Scale-Up: `GcpCurriculumPlannerAgent` + `GcpTaskNoveltyJudgeAgent` (160+ Tasks)
+
+### Why We Upgraded Loop 1 at 145–160 Tasks
+1. **Embedding Cone Saturation (`cosine_threshold=0.85`)**: At 147 cached `gemini-embedding-001` vectors, `205` genuinely distinct same-service pairs scored `>= 0.85` (median nearest-neighbor `0.873`, `p90 = 0.903`, `0` pairs `>= 0.92`). Hard-rejecting at `0.85` caused **44% of iterations to fail after 6 attempts** and inflated cost to `~$1.55/task`.
+2. **Cloud Run Direct VPC Egress Cleanup Trap**: Tasks `499`, `532`, and `574` all failed `test_06_cleanup.py` with `400 resourceInUseByAnotherResource` because Google-managed `serverless-ipv4-cloudrun-*` IP addresses lock the subnetwork for ~20 minutes after service deletion.
+3. **49 KB Flat Avoid-List Prompt Bloat & Single-Service Silos**: Dumping all 160 full task summaries (`49,157` chars / `~12,300` input tokens) into every `GcpTaskIdeaAgent` call drove `~9,500` thinking tokens (`$0.073–$0.228`/call) and drifted into single-attribute tweaks on 15 crowded services while `cloudfunctions` sat at `0` tasks and pre-enabled `compute`/`cloudbuild` + private `dns` were excluded from `CURRICULUM_SERVICES`.
+
+### Added & Changed
+- **Update 1 — Hybrid ADK `GcpTaskNoveltyJudgeAgent` (`adb0d26`, `4a79400`, `672db6d`)**:
+  - Added `agents/gcp_task_novelty_judge_agent.py` (`NoveltyJudgment` structured output: `is_novel`, `is_feasible`, `overlapping_concept`, `reason`, `pivot_suggestion`) on `gemini-3.8-flash` (`temperature=0.1`, `tools=[]`, `include_contents="none"`).
+  - Upgraded `agents/task_dedup.py` (`evaluate_concept_novelty`) with **2-stage gray-zone retrieval**: `< 0.85` auto-accept (`$0`), `0.85 ≤ cosine < 0.96` → retrieve top-3 nearest existing tasks (services, `tf_resource_types`, objective) → `GcpTaskNoveltyJudgeAgent`, `≥ 0.96` auto-reject (`$0`), with deterministic `0.92` fallback if judge output validation fails.
+  - Added Direct VPC Egress / Serverless VPC Access to `_UNFEASIBLE_GCP_IDEA_RE` and tightened `_TOPIC_SYNONYMS` + `_candidate_primary_blob()` to eliminate false-positive repeated-service rejections.
+- **Update 2 — Batch `GcpCurriculumPlannerAgent` + Compact Service-Scoped Idea Prompts (`9562aac`)**:
+  - Added `agents/gcp_curriculum_planner_agent.py` (`CurriculumSlot`, `CurriculumPlan`) running once per 5 iterations to plan **5 non-overlapping slots** with balanced `create`/`modify`/`debug` archetypes and **≥2 cross-service integrations** per batch.
+  - Expanded `CURRICULUM_SERVICES` (`agents/task_dedup.py`) with fast, single-project-safe domains **`compute`** (Cloud Armor `google_compute_security_policy`, health checks, URL maps), **`dns`** (private VPC `google_dns_managed_zone` / `google_dns_policy`), and **`cloudbuild`** (`google_cloudbuild_trigger`), retiring the dead `cloudfunctions` (`0`-task) slot.
+  - Replaced the 49 KB avoid-list dump in `workflow/idea_generator.py` with `_format_scoped_avoid_section()` (full detail only for the assigned slot's service(s) + compact title-only index for all other concepts) and exact `_next_available_task_num()` ID steering.
+  - Wired all **6 ADK `sub_agents`** (`CurriculumPlanner`, `Idea`, `NoveltyJudge`, `Generator`, `Reviewer`, `Fixer`) into `workflow/runner.py`, `agents/config.py` (`ENABLE_CURRICULUM_PLANNER`, `ENABLE_NOVELTY_JUDGE`), `.env.example`, and `adk_app/gcp_rule_builder/agent.py`.
+- **Unit Tests & Live Verification (`85` unit tests passing in `2.14s`)**:
+  - `NoveltyJudgeAgent` live audit: Approved `613_cloud_tasks_oidc_create` (`cosine=0.90`, `$0.012` judge cost — verified distinct `http_target.oidc_token` vs `158`/`514`/`529`/`610`; passed live GCP pytest for `$0.36`), rejected duplicate `'Cloud Scheduler PubSub Target Attributes'` (`$0.008` judge cost) and pivoted cleanly to brand-new `616_regional_secret_residency_debug` (passed live GCP pytest).
+  - `CurriculumPlannerAgent` + compact `IdeaAgent` live run: Planned 5 diverse slots in 23s (`$0.032` total / `$0.006`/task amortized: `dns+vpc`, `cloudbuild+pubsub`, `compute` Cloud Armor, `scheduler+run`, `secretmanager` CEL); `619_dns_query_logging_basic` passed live GCP pytest with `IdeaAgent` dropping from `13,423 in / 10,156 out` (`$0.073–$0.228`) to **`4,705 in / 1,508 out` (`$0.018` — `4×–12×` cheaper)**.
+
+---
+
 ## [2026-12-28] — Native ADK `SkillToolset`, Official `google/skills` + `terraform-style-guide`, & Lean MCP (Zero Terraform MCP)
 
 ### Added & Changed

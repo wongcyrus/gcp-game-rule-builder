@@ -42,9 +42,9 @@ with three difficulty variations (BEGINNER, INTERMEDIATE, ADVANCED) for a Google
    You MAY reuse an already-covered GCP service as long as you target a DIFFERENT feature, integration, or failure mode.
 2. Name `concept` after the specific 3-6 word scenario/feature (NEVER a bare service name).
 ```
-- **Model Config**: `gemini-3.8-flash`, `temperature=0.5`, `max_output_tokens=8192`, `output_schema=GcpTaskConcept`.
-- **User Prompt Steering (`workflow/idea_generator.py`)**: Injects covered services, underrepresented `CURRICULUM_SERVICES` (`monitoring`, `iam`, `storage`), `task_ideas_memory.json`, and archetype balance (`create` / `modify` / `debug`).
-- **Selected Output**: `164_uptime_check_create` (`BEGINNER`, `create`, `10 min`, `20 marks`), verified novel by `gemini-embedding-001` (`cosine < 0.85`).
+- **Model Config**: `gemini-3.8-flash`, `temperature=0.5`, `max_output_tokens=32768`, `output_schema=GcpTaskConcept`.
+- **User Prompt Steering (`workflow/idea_generator.py`)**: Originally injected the flat `task_ideas_memory.json` avoid list directly into `GcpTaskIdeaAgent`; once the private bank scaled past 160 tasks, we upgraded Loop 1 to **3 specialized agents** (`GcpCurriculumPlannerAgent` 5-slot batch → service-scoped compact `GcpTaskIdeaAgent` → `GcpTaskNoveltyJudgeAgent` gray-zone `0.85–0.96` gate — see Section 5.4 below for live scale-up benchmarks).
+- **Selected Output (for this `$0.26` trace)**: `164_uptime_check_create` (`BEGINNER`, `create`, `10 min`, `20 marks`), verified novel by `gemini-embedding-001`.
 
 ***
 
@@ -232,8 +232,21 @@ tests/sample/101_pubsub_schema_create/test_06_cleanup.py::test_cleanup PASSED
    - **Zero-shot pass rate** jumped from **52.6% → 80.0%** (`+27.4 pp`).
    - **Average cost per passing task** dropped from **$0.3994 → $0.3681/task** (even with Reviewer's `$0.0305/task` now accurately billed).
 3. **ADK `SkillToolset` + Zero-Terraform-MCP Live Validation Runs**:
-   - **`182_gcs_cors_modify`** (`$0.313 USD`, `6` calls): Live ADK `load_skill('google-cloud-storage-basics')` + `load_skill('gcp-game-tf')`, passing full live `pytest` JUnit verification.
-   - **`185_workflows_parallel_modify`** (`$0.306 USD`, `0` Terraform MCP / Docker calls): Passed full live `pytest` JUnit verification inside a capped `$1.00` budget run (where Iteration 2 cleanly stopped & rolled back at the budget cap).
+    - **`182_gcs_cors_modify`** (`$0.313 USD`, `6` calls): Live ADK `load_skill('google-cloud-storage-basics')` + `load_skill('gcp-game-tf')`, passing full live `pytest` JUnit verification.
+    - **`185_workflows_parallel_modify`** (`$0.306 USD`, `0` Terraform MCP / Docker calls): Passed full live `pytest` JUnit verification inside a capped `$1.00` budget run (where Iteration 2 cleanly stopped & rolled back at the budget cap).
+
+### Scaling Past 160 Tasks: `GcpTaskNoveltyJudgeAgent` & `GcpCurriculumPlannerAgent` Benchmarks
+
+At 145–160 private tasks, we measured three sequential Loop 1 architectures live against Project B:
+
+| Loop 1 Architecture (at 145–160+ Tasks) | Idea Prompt Size | `IdeaAgent` Cost / Iter | Extra Agent Cost | Live Outcome & Diversity |
+| :--- | :---: | :---: | :---: | :--- |
+| **Hard `cosine < 0.85` + 49 KB flat list** | `~13.4K` in / `~10.1K` out | `$0.42–$0.68` *(4–6 retries)* | `$0` | `44%` iter failure rate (`40/43` false rejections); `~$1.55`/task |
+| **+ `GcpTaskNoveltyJudgeAgent` (`0.85–0.96`)** | `~13.4K` in / `~10.1K` out | `$0.073–$0.228` | **`$0.008–$0.012`** / judge call | Accurately approved `613_cloud_tasks_oidc_create` (`http_target.oidc_token`, `$0.36` total) & caught duplicate `Cloud Scheduler PubSub Target Attributes` → pivoted to brand-new `616_regional_secret_residency_debug` |
+| **+ `GcpCurriculumPlannerAgent` + Service-Scoped Prompt** | **`4,705` in / `1,508` out** *(`-85%` output)* | **`$0.018`** *(`4×–12×` cheaper)* | **`$0.032` / 5 slots** (`$0.006`/task) | Planned 5 untapped domains in 23s (`dns+vpc`, `cloudbuild+pubsub`, `compute` Cloud Armor, `scheduler+run`, `secretmanager` CEL); `619_dns_query_logging_basic` passed live GCP pytest |
+
+> [!TIP]
+> Pairing **vector retrieval** (fast `$0` pre-filter) with two focused Flash agents — a **batch `CurriculumPlanner`** (`$0.006`/task amortized) and a **gray-zone `NoveltyJudge`** (`$0.008–$0.012`/call) — beat tuning static cosine thresholds on both cost and curriculum diversity once the library scaled past 150 tasks.
 
 ### End-to-End Economics for a 100-Student Course
 Combining the **offline curriculum generator** (Parts 3–5) with the **serverless game runtime** (Parts 1–2):

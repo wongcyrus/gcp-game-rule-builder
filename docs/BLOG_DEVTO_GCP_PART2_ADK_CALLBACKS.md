@@ -1,7 +1,7 @@
 ---
 title: "Part 4: Inside Google ADK — Native SkillToolset, Multi-Agent Streaming, FinOps & Lean MCP"
 published: false
-description: "How we wired BaseAgent sub_agents for ADK Web UI, native ADK SkillToolset (LAZY disclosure), after_model_callback FinOps, Lean MCP payload offloading, and fixed 7 real-world GCP/ADK bugs."
+description: "How we wired 6 BaseAgent sub_agents for ADK Web UI (including CurriculumPlanner and NoveltyJudge), native ADK SkillToolset (LAZY disclosure), after_model_callback FinOps, Lean MCP payload offloading, and fixed 10 real-world GCP/ADK bugs."
 tags: gcp, googleadk, gemini, gde
 series: "GCP Pocket Monster RPG & Autonomous Google ADK Lab Generator"
 cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/cover_part2_gde.jpg
@@ -31,7 +31,7 @@ cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/m
 
 A common mistake when integrating an existing Python workflow into **Google ADK** is wrapping it in an opaque runner that never executes its declared `sub_agents`. Instead, the **official Google ADK pattern** for custom conditional/looping multi-agent pipelines is:
 
-1. **Declare real `sub_agents` with `include_contents="none"` and `output_key`**: Each `LlmAgent` (`GcpTaskIdeaAgent`, `GcpTaskGeneratorAgent`, `GcpTaskFairnessReviewerAgent`, `GcpTaskFixerAgent`) has `include_contents="none"` so it never receives another agent's raw conversation history (preserving Reviewer isolation and bounded token cost), while `output_key` writes structured Pydantic outputs (`GcpTaskConcept`, `TaskFairnessReview`) into `ctx.session.state`.
+1. **Declare all 6 real `sub_agents` with `include_contents="none"` and `output_key`**: Each `LlmAgent` (`GcpCurriculumPlannerAgent`, `GcpTaskIdeaAgent`, `GcpTaskNoveltyJudgeAgent`, `GcpTaskGeneratorAgent`, `GcpTaskFairnessReviewerAgent`, `GcpTaskFixerAgent`) sets `include_contents="none"` so it never receives another agent's raw conversation history (preserving Reviewer & Novelty Judge isolation and bounded token cost), while `output_key` writes structured Pydantic outputs (`CurriculumPlan`, `GcpTaskConcept`, `NoveltyJudgment`, `TaskFairnessReview`) into `ctx.session.state`.
 2. **Execute sub-agents natively via `sub_agent.run_async(sub_ctx)`**: Inside `GcpRuleBuilderWorkflowAgent._run_async_impl(ctx)`, each role runs natively on the shared `InvocationContext` (`ctx.model_copy(update={"user_content": content})`) using `Aclosing(agent.run_async(sub_ctx))` — so ADK Web UI's **Graph**, **Traces**, **Events**, and **State** panes record real LLM turns, real MCP tool calls, and real `state_delta` transitions.
 
 ```python
@@ -49,7 +49,9 @@ _builder_toolsets = create_builder_toolsets(
 root_agent = GcpRuleBuilderWorkflowAgent(
     name="gcp_rule_builder_workflow",
     sub_agents=[
+        create_curriculum_planner_agent(),                        # include_contents="none", output_key="curriculum_plan"
         create_idea_agent(),                                      # include_contents="none", output_key="task_concept"
+        create_novelty_judge_agent(),                             # include_contents="none", output_key="novelty_judgment"
         create_generator_agent(mcp_tools=_builder_toolsets),      # Lean McpToolset + ADK SkillToolset + validate_tf_local
         create_reviewer_agent(),                                  # include_contents="none", output_key="fairness_review"
         create_fixer_agent(mcp_tools=_builder_toolsets),          # Lean McpToolset + ADK SkillToolset + validate_task_local
@@ -133,7 +135,7 @@ Instead, we paired **Lean MCP** with **Native Google ADK `SkillToolset`** (`goog
 
 ***
 
-## 4. Engineering Chronicle: 8 Real Bugs Hit & Fixed
+## 4. Engineering Chronicle: 10 Real Bugs Hit & Fixed
 
 1. **ADK Jinja2 `{{var}}` Collision & Pydantic v2 `extra="forbid"`**: Passing Jinja2 student placeholders (`{{project_id}}`) in `LlmAgent(instruction=...)` caused ADK to treat `{{...}}` as session-state template variables, while attaching `tool_guard` to `LlmAgent` failed under Pydantic v2. **Fix**: Wrapped `instruction=lambda _ctx: ...` in a callable and used `object.__setattr__`.
 2. **Vertex AI Model Routing & Embedding Calibration**: `gemini-embedding-001` failed on `global`, and `cosine_threshold=0.70` rejected distinct GCP services (`0.70–0.78`). **Fix**: Routed `Idea` to `gemini-3.8-flash`, `Generator`/`Fixer`/`Reviewer` to `gemini-4-carbon` (`global`), `VertexEmbedder` to `us-central1`, and raised `cosine_threshold` to `0.85`.
@@ -143,6 +145,8 @@ Instead, we paired **Lean MCP** with **Native Google ADK `SkillToolset`** (`goog
 6. **Google Developer Knowledge MCP `403 Forbidden`**: Calls to `https://developerknowledge.googleapis.com/mcp` returned `403` until `_resolve_google_docs_headers()` (`agents/mcp_tools.py`) added `"X-Goog-User-Project": ADK_CONFIG.project_id`.
 7. **Idea JSON Parsing Hardening & Cloud NAT Policy**: Hardened `_parse_concept_from_text()` (`workflow/idea_generator.py`) with `json.JSONDecoder().raw_decode()` and added `google_compute_router_nat` to `SLOW_ADVANCED_ONLY_RESOURCE_TYPES`.
 8. **Google Developer Knowledge MCP `401 Unauthorized` After ~1 Hour**: During a long-running multi-hour `$100` private task sweep, `https://developerknowledge.googleapis.com/mcp` began returning `401 Unauthorized` roughly an hour after startup because `create_google_docs_mcp_toolset()` (`agents/mcp_tools.py`) evaluated `_resolve_google_docs_headers()` only once when constructing `StreamableHTTPConnectionParams`. **Fix (`2b4362d`)**: Switched ADC authentication to `McpToolset(header_provider=_dynamic_headers)` so Bearer tokens refresh automatically before expiring, added regression test `test_create_google_docs_mcp_toolset_uses_dynamic_header_provider_for_adc` (`unit_tests/test_mcp_tools.py`), and verified **0** `401`/`McpError` failures across 11+ continuous hours.
+9. **160-Task Embedding Saturation (`0.85`) & Direct VPC Egress Cleanup Trap**: Once our private corpus passed 145+ tasks, `gemini-embedding-001` placed `205` genuinely distinct same-service pairs above `0.85` (median nearest-neighbor `0.873`, `p90 = 0.903`), causing **44% of iterations to fail after 6 retries** (`~$1.55/task`), while Cloud Run Direct VPC Egress tasks (`499`, `532`, `574`) repeatedly failed `test_06_cleanup.py` because GCP's managed `serverless-ipv4-cloudrun-*` address locks the subnetwork for ~20 minutes (`resourceInUseByAnotherResource`). **Fix (`4a79400`, `adb0d26`)**: Added `GcpTaskNoveltyJudgeAgent` (`agents/gcp_task_novelty_judge_agent.py`) as a 2-stage gray-zone arbiter (`0.85 ≤ cosine < 0.96`, retrieving top-3 nearest tasks with `tf_resource_types` + returning a `pivot_suggestion` on rejection, `~$0.008–$0.012`/call, deterministic `0.92` fallback) and blocked Direct VPC Egress / Serverless VPC Access in both `_UNFEASIBLE_GCP_IDEA_RE` and the judge rubric.
+10. **49 KB Avoid-List Prompt Bloat & Single-Service Micro-Tweaks**: At 160 tasks, dumping every full task summary into `GcpTaskIdeaAgent` grew `base_prompt` to `49,157` chars (`~12,300` input tokens), causing `9,500+` thinking tokens (`$0.073–$0.228`/call) and drifting into narrow 1-resource tweaks across 15 services while `cloudfunctions` sat at `0` tasks and pre-enabled `compute`/`cloudbuild` + private `dns` were untapped. **Fix (`9562aac`)**: Split curriculum gap discovery into **`GcpCurriculumPlannerAgent`** (`agents/gcp_curriculum_planner_agent.py`), planning **5 non-overlapping slots per batch** (`$0.032` total / `$0.006`/task amortized, ≥2 cross-service integrations, expanding `CURRICULUM_SERVICES` with `compute`, `dns`, and `cloudbuild`), and replaced the 49 KB avoid dump with a **service-scoped compact prompt** (`_format_scoped_avoid_section`), slashing `IdeaAgent` usage from `13,423 in / 10,156 out` (`$0.073–$0.228`) down to **`4,705 in / 1,508 out` (`$0.018` — `4×–12×` cheaper)**.
 
 ***
 

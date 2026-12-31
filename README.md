@@ -33,13 +33,16 @@ Manually authoring hands-on Google Cloud learning exercises does not scale: GCP 
 
 ## Key Design Principles
 
-1. **4-Loop Progressive Gating**:
-   - **Loop 1 — Idea & Novelty (`GcpTaskIdeaAgent` + `task_dedup.py`)**: Steers across `CURRICULUM_SERVICES`, prevents duplicates via `TaskIdeasMemory` (`task_ideas_memory.json`), Jaccard overlap (`< 0.65`), and `gemini-embedding-001` cosine similarity (`< 0.85`).
+1. **4-Loop Progressive Gating (6 Specialized ADK `LlmAgent`s)**:
+   - **Loop 1 — Curriculum Planning, Compact Ideation & Hybrid Novelty Judge (`GcpCurriculumPlannerAgent` → `GcpTaskIdeaAgent` → `GcpTaskNoveltyJudgeAgent` + `task_dedup.py`)**:
+     - **`GcpCurriculumPlannerAgent`** plans a **5-slot batch** every 5 iterations (`~$0.032` / 5 slots = `$0.006`/task amortized) across 18 fast GCP domains (including `compute`/Cloud Armor, private `dns`, and `cloudbuild`), enforcing balanced `create`/`modify`/`debug` archetypes and **≥2 cross-service integrations** per batch.
+     - **`GcpTaskIdeaAgent`** receives 1 blueprint slot + a **~75% smaller service-scoped avoid list** (full detail only for the target service(s), title-only index for the rest) and the exact `next_task_id`, cutting Idea cost `4×–12×` (`$0.073–$0.228 → $0.018`/task).
+     - **`GcpTaskNoveltyJudgeAgent`** gates the `gemini-embedding-001` gray zone (`0.85 ≤ cosine < 0.96`, with `< 0.85` auto-accept and `≥ 0.96` auto-reject) against the top-3 nearest tasks (`~$0.008–$0.012`/call), checking both true Terraform-level novelty and single-project cleanup feasibility (blocking traps like Cloud KMS and Cloud Run Direct VPC Egress subnet locks) while returning actionable `pivot_suggestion` hints on rejection.
    - **Loop 2 — Authoring & `$0` Local Check (`GcpTaskGeneratorAgent`)**: Grounded by live GCP docs via **Lean MCP** (`Google Developer Knowledge MCP` + `Filesystem MCP`) and **Native ADK `SkillToolset`** (`21` skills in `SkillDiscoveryMode.LAZY` with read-only `tool_filter=["list_skills", "load_skill", "load_skill_resource"]`, excluding `run_skill_script`), enforces full `write_file` authoring, and validates HCL/AST locally (`validate_tf_local`, `validate_task_local`).
    - **Loop 3 — Static Gate & Fairness Judge (`gcp_task_validator.py` + `GcpTaskFairnessReviewerAgent`)**: Multi-region `terraform validate` + isolated read-only reviewer (`tools=[]`, `include_contents="none"`, `output_schema=TaskFairnessReview`) before spending cloud time.
    - **Loop 4 — 3-Mode Live Calibration & Learning (`pytest` + `GcpTaskFixerAgent` + `TaskLessonsMemory`)**: Tests `full_answer` (must pass), `skip_answer` (must fail), and `wrong_answer` (must fail) on a live GCP sandbox, feeding failures + `setup` outputs to `GcpTaskFixerAgent` and distilling pitfalls into `task_lessons.json`.
 2. **Official Google ADK Multi-Agent Orchestration**:
-   - `GcpRuleBuilderWorkflowAgent` (`adk_app/gcp_rule_builder/agent.py`) declares the 4 real `LlmAgent`s as `sub_agents` with `include_contents="none"` and `output_key`, executing them natively via `sub_agent.run_async(sub_ctx)` and streaming real ADK `Event`s + `EventActions(state_delta=...)`.
+   - `GcpRuleBuilderWorkflowAgent` (`adk_app/gcp_rule_builder/agent.py`) declares all **6 real `LlmAgent`s** (`GcpCurriculumPlannerAgent`, `GcpTaskIdeaAgent`, `GcpTaskNoveltyJudgeAgent`, `GcpTaskGeneratorAgent`, `GcpTaskFairnessReviewerAgent`, `GcpTaskFixerAgent`) as `sub_agents` with `include_contents="none"` and `output_key`, executing them natively via `sub_agent.run_async(sub_ctx)` and streaming real ADK `Event`s + `EventActions(state_delta=...)`.
    - `AdkToolGuardMiddleware` (`agents/logging_middleware.py`) enforces `before_tool_callback` research/call caps (and blocks `run_skill_script` as defense-in-depth), `after_tool_callback` MCP payload offloading (`_DOC_OFFLOAD_TOOLS`), and lossless `after_model_callback` token/cost tracking against live **Google Cloud Billing Catalog API** SKUs (`services/C7E2-9256-1C43`).
    - **Native ADK `SkillToolset` + `scripts/sync_google_skills.py`**: Syncs `18` curated official Google Cloud skills (`https://github.com/google/skills`) + official HashiCorp `terraform-style-guide` (`https://github.com/hashicorp/agent-skills`) into gitignored `.gcp-skills/` (`21` total skills with repo-local `gcp-game-tf` & `gcp-game-vpc`), with tag-based dynamic routing (`select_skills_for_tags`) and `gcp-game-tf` single-file / Console-only precedence.
    - **Why Lean MCP + `SkillToolset` Replaced Terraform MCP**: Dropping `hashicorp/terraform-mcp-server` eliminated Docker Stdio startup overhead and noisy schema-lookup loops; `SkillToolset` (`gcp-game-tf`, `google-cicd-terraform`, `terraform-style-guide`) + `validate_tf_local` (`terraform validate` + `python-hcl2` + `gcp_policy.py`) handles Terraform authoring faster and more reliably.
@@ -70,7 +73,7 @@ Generated rules and Terraform solution templates (`answer.tf`) are **never store
 
 1. **Project A — Generator / AI Project (Vertex AI GCP ONLY)**:
    - Enforces `GOOGLE_GENAI_USE_VERTEXAI=TRUE`, `GOOGLE_CLOUD_LOCATION=global`, and ADC / Service Account auth (no AI Studio).
-   - **Idea Agent (`ADK_IDEA_MODEL_ID`)**: `gemini-3.8-flash` (`output_schema=GcpTaskConcept`, `output_key="task_concept"`).
+   - **Curriculum Planner / Idea / Novelty Judge (`ADK_CURRICULUM_PLANNER_MODEL_ID`, `ADK_IDEA_MODEL_ID`, `ADK_NOVELTY_JUDGE_MODEL_ID`)**: `gemini-3.8-flash` (`output_schema=CurriculumPlan` / `GcpTaskConcept` / `NoveltyJudgment`, `include_contents="none"`).
    - **Generator / Fixer / Reviewer (`ADK_*_MODEL_ID`)**: `gemini-4-carbon` (`include_contents="none"`).
    - **Embeddings (`ADK_EMBEDDING_MODEL_ID`)**: `gemini-embedding-001` via `google.genai.Client(vertexai=True)` at `us-central1`.
 2. **Project B — Target Sandbox Project (`GCP_TARGET_PROJECT_ID`, `GCP_TARGET_REGION`)**:
@@ -118,7 +121,7 @@ python workflow.py --count 1
 # Google ADK Web UI (live native sub_agent Graph, Traces, State & Events)
 adk web adk_app
 
-# Offline unit test suite (71 tests)
+# Offline unit test suite (85 tests)
 python -m pytest -q
 ```
 
@@ -128,6 +131,7 @@ python -m pytest -q
 
 - **Initial `$10` Sweep**: **19 / 19** tasks passed (`$8.80` total) and **19 / 19 (100%)** passed independent `with_answer` + `skip_answer` grader verification (`3,643.2s`).
 - **Post-Fix `$2` Trace Run**: **5 / 5** tasks passed with **80.0%** zero-shot pass rate (up from `52.6%`) and **$0.3681** average cost/task (including full `after_model_callback` Reviewer billing).
+- **160+ Task Scale-Up (`GcpCurriculumPlannerAgent` + `GcpTaskNoveltyJudgeAgent`)**: At 160+ live-verified private tasks, replacing the static `0.85` cosine gate and 49 KB flat avoid-list prompt with the 3-agent Loop 1 cut `IdeaAgent` cost **`4×–12×`** (`$0.073–$0.228 → $0.018`, `4,705 in / 1,508 out`), amortized 5-slot batch planning to **`$0.006/task`**, gated gray-zone overlaps for **`$0.008–$0.012/call`**, and unlocked brand-new cross-service tasks (`619_dns_query_logging_basic`, `622_cloudbuild_pubsub_trigger_create`, `613_cloud_tasks_oidc_create`, `616_regional_secret_residency_debug`).
 - **Deep Dive & Video**:
   - [ADK Web UI Live Multi-Agent Demo (YouTube)](https://youtu.be/n1mRNGnTh4w)
   - [Dev.to Part 1 — Architecture, Sessions & 5-Phase Lifecycle](docs/BLOG_DEVTO_GCP_PART1_ARCHITECTURE.md)
