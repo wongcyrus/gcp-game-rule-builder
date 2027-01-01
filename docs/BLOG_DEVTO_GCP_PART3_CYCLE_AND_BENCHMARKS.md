@@ -1,7 +1,7 @@
 ---
-title: "Part 5: One Complete $0.26 Cycle End-to-End — Real Prompts, 16 Output Artifacts & Live Benchmarks"
+title: "Part 5: One Complete $0.26 Cycle & $80 Scale-Up — 6-Agent Prompts, 16 Artifacts & 226 Verified Labs"
 published: false
-description: "Complete trace of task 164_uptime_check_create ($0.258780, zero Fixer retries): system prompts, all 16 generated files, 3-mode pytest outputs, and $10 vs $2 benchmark results."
+description: "Complete trace of task 164_uptime_check_create ($0.258780, zero Fixer retries): 6-agent system prompts, all 16 generated files, 3-mode pytest outputs, and $80 scale-up benchmarks (104/111 PASS, 93.7%, 226 verified tasks)."
 tags: gcp, terraform, testing, gde
 series: "HKIIT Cloud Guardians & Autonomous Google ADK Lab Generator"
 cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/cover_part3_gde.jpg
@@ -12,11 +12,11 @@ cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/m
 > 🎬 **[Watch the Part 5 `$0.26` Cycle & `$80` Scale-Up Benchmarks Explainer (`https://youtu.be/lpd23woN9Go`)](https://youtu.be/lpd23woN9Go)** · **[6-Agent Motion-Comic Story (`https://youtu.be/UTMD8m_FJo4`)](https://youtu.be/UTMD8m_FJo4)** · **[Full 6-Min Showcase (`https://youtu.be/lgXpJ5IzlJo`)](https://youtu.be/lgXpJ5IzlJo)**
 
 > **Series Overview**:
-> - **Part 1**: *Learn Google Cloud by Playing a Cloud Guardians RPG* — the gamified learning experience, 36-floor real-scale HKDI & IVE (Lee Wai Lee) Campus / HKIIT, Living GCP Architecture World, 11 Cloud Arcade mini-games, 4-trial capture battles, off-thread Gemma 4 E2B AI Tutor & 96 NPCs, campus Easter eggs, and classroom Exam Mode.
+> - **Part 1**: *Learn Google Cloud by Playing a Cloud Guardians RPG* — the gamified learning experience, 36-floor real-scale HKDI & IVE (Lee Wai Lee) Campus / HKIIT, Living GCP Architecture World, 17 Cloud Arcade mini-games, 4-trial capture battles, off-thread Gemma 4 E2B AI Tutor & 96 NPCs, campus Easter eggs, and classroom Exam Mode.
 > - **Part 2**: *Inside HKIIT Cloud Guardians* — durable Cloud Workflows grading, hardened Firebase Hosting/Identity Platform, off-thread Classic Web Worker Gemma 4 E2B WebGPU, data-driven 36-floor collision & blueprint verification, and zero-key Cross-Project IAM.
 > - **Part 3**: *Why We Built a 6-Agent, 4-Loop GCP Learning Exercise Generator* — how tasks are autonomously created with Google ADK, fresh session isolation, and the 5-phase stateful grader lifecycle.
-> - **Part 4**: *Inside Google ADK* — `BaseAgent` multi-agent graph streaming, native `SkillToolset` (`21` skills), `after_model_callback` FinOps, and Lean MCP (zero Terraform Docker).
-> - **Part 5 (this post)**: *One Complete `$0.26` Cycle End-to-End* — real prompts, all 16 output artifacts, and live `SkillToolset` benchmarks.
+> - **Part 4**: *Inside Google ADK — 6-Agent BaseAgent Streaming, Native SkillToolset, FinOps & Lean MCP* — `BaseAgent` 6-agent graph streaming, native `SkillToolset` (`21` skills), `after_model_callback` FinOps, and Lean MCP (zero Terraform Docker).
+> - **Part 5 (this post)**: *One Complete `$0.26` Cycle & `$80` Scale-Up — 6-Agent Prompts, 16 Artifacts & 226 Verified Labs* — real prompts, all 16 output artifacts, and live `$80` (`93.7%` pass rate) scale-up benchmarks.
 
 ## TL;DR
 

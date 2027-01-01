@@ -5,17 +5,18 @@
 <h1 align="center">GCP Game Rule Builder</h1>
 
 <p align="center">
-  <strong>Autonomous 4-Loop Engineering GCP Learning Exercise Generator</strong><br/>
+  <strong>Autonomous 6-Agent, 4-Loop Engineering GCP Learning Exercise Generator</strong><br/>
   Built with <strong>Google ADK (<code>google-adk[mcp]</code>)</strong>, <strong>Vertex AI Gemini 4</strong>, <strong>Terraform</strong>, and <strong>Model Context Protocol (MCP)</strong>
 </p>
 
 <p align="center">
   <a href="https://youtu.be/lgXpJ5IzlJo">Full 6-Min RPG &amp; ADK Showcase (EN/粵/國)</a> •
-  <a href="https://youtu.be/lgXpJ5IzlJo">YouTube ADK Web UI Demo</a> •
-  Part 1–2: HKIIT Cloud Guardians (Game &amp; Grader) •
-  <a href="docs/BLOG_DEVTO_GCP_PART1_ARCHITECTURE.md">Part 3: Generator Architecture &amp; Lifecycle</a> •
-  <a href="docs/BLOG_DEVTO_GCP_PART2_ADK_CALLBACKS.md">Part 4: Inside Google ADK &amp; SkillToolset</a> •
-  <a href="docs/BLOG_DEVTO_GCP_PART3_CYCLE_AND_BENCHMARKS.md">Part 5: $0.26 Cycle &amp; Benchmarks</a>
+  <a href="https://youtu.be/UTMD8m_FJo4">Part 3: 6-Agent Comic Story Video</a> •
+  <a href="https://youtu.be/jomz9n-c4Xw">Part 4: Google ADK Architecture Video</a> •
+  <a href="https://youtu.be/lpd23woN9Go">Part 5: $0.26 Cycle &amp; $80 Scale-Up Video</a><br/>
+  <a href="docs/BLOG_DEVTO_GCP_PART1_ARCHITECTURE.md">Blog Part 3: 6-Agent, 4-Loop Architecture</a> •
+  <a href="docs/BLOG_DEVTO_GCP_PART2_ADK_CALLBACKS.md">Blog Part 4: Inside Google ADK &amp; SkillToolset</a> •
+  <a href="docs/BLOG_DEVTO_GCP_PART3_CYCLE_AND_BENCHMARKS.md">Blog Part 5: $0.26 Cycle &amp; 226-Task Benchmarks</a>
 </p>
 
 ---
@@ -27,7 +28,7 @@ Manually authoring hands-on Google Cloud learning exercises does not scale: GCP 
 **`gcp-game-rule-builder`** applies **4-Loop Engineering** with **Google ADK**, **Native ADK `SkillToolset` (21 skills)**, and **Lean MCP** (**Google Developer Knowledge MCP** + **Filesystem MCP**, zero Docker/Terraform MCP overhead) to invent, author, review, and live-verify self-calibrating GCP exercises against real Google Cloud infrastructure—with zero manual editing.
 
 <p align="center">
-  <img src="docs/images/arch_4loop_adk.jpg" alt="GcpRuleBuilderWorkflowAgent — 4-Loop Google ADK Architecture" width="820" />
+  <img src="docs/images/arch_4loop_adk.jpg" alt="GcpRuleBuilderWorkflowAgent — 6-Agent, 4-Loop ADK Architecture" width="820" />
 </p>
 
 ---
@@ -132,10 +133,13 @@ python -m pytest -q
 
 - **Initial `$10` Sweep**: **19 / 19** tasks passed (`$8.80` total) and **19 / 19 (100%)** passed independent `with_answer` + `skip_answer` grader verification (`3,643.2s`).
 - **Post-Fix `$2` Trace Run**: **5 / 5** tasks passed with **80.0%** zero-shot pass rate (up from `52.6%`) and **$0.3681** average cost/task (including full `after_model_callback` Reviewer billing).
-- **160+ Task Scale-Up (`GcpCurriculumPlannerAgent` + `GcpTaskNoveltyJudgeAgent`)**: At 160+ live-verified private tasks, replacing the static `0.85` cosine gate and 49 KB flat avoid-list prompt with the 3-agent Loop 1 cut `IdeaAgent` cost **`4×–12×`** (`$0.073–$0.228 → $0.018`, `4,705 in / 1,508 out`), amortized 5-slot batch planning to **`$0.006/task`**, gated gray-zone overlaps for **`$0.008–$0.012/call`**, and unlocked brand-new cross-service tasks (`619_dns_query_logging_basic`, `622_cloudbuild_pubsub_trigger_create`, `613_cloud_tasks_oidc_create`, `616_regional_secret_residency_debug`).
-- **Deep Dive & Video**:
-  - [ADK Web UI Live Multi-Agent Demo (YouTube)](https://youtu.be/lgXpJ5IzlJo)
-  - [Dev.to Part 1 — Architecture, Sessions & 5-Phase Lifecycle](docs/BLOG_DEVTO_GCP_PART1_ARCHITECTURE.md)
-  - [Dev.to Part 2 — Official ADK Sub-Agents, Callbacks & Bug Chronicle](docs/BLOG_DEVTO_GCP_PART2_ADK_CALLBACKS.md)
-  - [Dev.to Part 3 — `$0.26` Cycle Trace, 16 Artifacts & Benchmarks](docs/BLOG_DEVTO_GCP_PART3_CYCLE_AND_BENCHMARKS.md)
+- **160+ to 226-Task `$80` Scale-Up (`GcpCurriculumPlannerAgent` + `GcpTaskNoveltyJudgeAgent`)**: Scaling past 160 tasks by replacing the static `0.85` cosine gate and 49 KB flat avoid-list prompt with the 3-agent Loop 1 cut `IdeaAgent` cost **`4×–12×`** (`$0.073–$0.228 → $0.018`, `4,705 in / 1,508 out`), amortized 5-slot batch planning to **`$0.006/task`**, gated gray-zone overlaps for **`$0.008–$0.012/call`**, and achieved a **`93.7%` live pass rate (`104 / 111` verified tasks)** in our **`$80` production scale-up run**—growing the total verified bank to **`226` GCP tasks** (`196` private + `30` public).
+- **Deep Dive & Videos**:
+  - [Full 6-Min HKIIT Cloud Guardians & ADK Showcase (YouTube)](https://youtu.be/lgXpJ5IzlJo)
+  - [Part 3 Video — Meet the 6 Google ADK Agents (Motion-Comic Story)](https://youtu.be/UTMD8m_FJo4)
+  - [Part 4 Video — Inside Google ADK Architecture, SkillToolset & Callbacks](https://youtu.be/jomz9n-c4Xw)
+  - [Part 5 Video — `$0.26` Cycle & `$80` Scale-Up (`226` Verified Labs)](https://youtu.be/lpd23woN9Go)
+  - [Dev.to Part 3 — 6-Agent, 4-Loop Architecture, Comic Story & 5-Phase Lifecycle](docs/BLOG_DEVTO_GCP_PART1_ARCHITECTURE.md)
+  - [Dev.to Part 4 — Official 6-Agent ADK Streaming, Callbacks & Bug Chronicle](docs/BLOG_DEVTO_GCP_PART2_ADK_CALLBACKS.md)
+  - [Dev.to Part 5 — `$0.26` Cycle Trace, 16 Artifacts & `$80` Scale-Up Benchmarks](docs/BLOG_DEVTO_GCP_PART3_CYCLE_AND_BENCHMARKS.md)
   - [Complete Cycle Dossier (`164_uptime_check_create`)](docs/BLOG_CYCLE_DOSSIER.md) & [CHANGELOG.md](CHANGELOG.md)
