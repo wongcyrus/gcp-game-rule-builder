@@ -7,9 +7,9 @@ series: "HKIIT Cloud Guardians & Autonomous Google ADK Lab Generator"
 cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/cover_gde.jpg
 ---
 
-<!-- Dev.to Publishing Note: Select the "Google Developer Experts" organization before publishing. -->
+{% youtube UTMD8m_FJo4 %}
 
-{% youtube lgXpJ5IzlJo %}
+> 🎬 **[Watch the 6-Agent Motion-Comic Story (`https://youtu.be/UTMD8m_FJo4`)](https://youtu.be/UTMD8m_FJo4)** · **[Full 6-Min RPG & ADK Showcase (`https://youtu.be/lgXpJ5IzlJo`)](https://youtu.be/lgXpJ5IzlJo)**
 
 > **Series Overview**:
 > - **Part 1**: *Learn Google Cloud by Playing a Cloud Guardians RPG* — the gamified learning experience, 36-floor real-scale HKDI & IVE (Lee Wai Lee) Campus / HKIIT, Living GCP Architecture World, 11 Cloud Arcade mini-games, 4-trial capture battles, off-thread Gemma 4 E2B AI Tutor & 96 NPCs, campus Easter eggs, and classroom Exam Mode.
@@ -28,6 +28,24 @@ cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/m
 <figcaption>Part 3 at a glance — 4-loop pipeline, novelty gates, and live calibration gains.</figcaption>
 
 In Parts 1–2, we explored HKIIT Cloud Guardians and its durable serverless grader — here is how `gcp-game-rule-builder` autonomously creates and live-verifies those GCP tasks at scale.
+
+***
+
+## Meet the 6 Google ADK Agents & Watch How They Work as a Team (Comic Story)
+
+Before diving into the code and control loops, let's meet the **6 specialized Google ADK `LlmAgent`s** inside `GcpRuleBuilderWorkflowAgent`—and follow them through a real `$0.26` mission (`164_uptime_check_create`) from initial 5-slot curriculum planning to 3-mode live `pytest` verification:
+
+![Comic Page 1 — Meet the 6 Google ADK Agents inside the HKIIT Cloud Guardians Lab Factory](https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/comic_01_meet_the_6_adk_agents.jpg)
+<figcaption>Cast of Characters — Meet our 6 Google ADK agents: The Architect (CurriculumPlanner), The Spark (IdeaAgent), The Gatekeeper (NoveltyJudge), The Forge Master (GeneratorAgent), The Blind Auditor (FairnessReviewer), and The First-Responder (FixerAgent) + Middleware Referee.</figcaption>
+
+![Comic Page 2 — Episode 1 (Loop 1): The 5-Slot Briefing & The 0.89 Gray-Zone Trial](https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/comic_02_loop1_discovery_teamwork.jpg)
+<figcaption>Episode 1 (Loop 1 Teamwork) — The Architect plans 5 non-overlapping slots ($0.006/task), The Gatekeeper blocks an un-destroyable Direct VPC Egress trap upfront, and approves Task #164 in the 0.85–0.96 cosine gray zone ($0.010).</figcaption>
+
+![Comic Page 3 — Episode 2 (Loop 2): The 16-Artifact Forge & The Blind Fairness Audit](https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/comic_03_loop2_forge_and_fairness.jpg)
+<figcaption>Episode 2 (Loop 2 Teamwork) — The Forge Master loads LAZY ADK SkillToolset cards + Developer Knowledge MCP under AdkToolGuardMiddleware's 18-call cap, validates HCL locally ($0), and passes The Blind Auditor's zero-history review on Cycle 1.</figcaption>
+
+![Comic Page 4 — Episode 3 (Loops 3 & 4): The 3-Mode Live GCP Arena & The $80 Scale-Up Victory](https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/comic_04_loop3_4_live_pytest_and_fixer.jpg)
+<figcaption>Episode 3 (Loops 3 & 4 Teamwork) — Live 3-mode GCP pytest proves soundness (full PASS) and sensitivity (skip/wrong FAIL), The First-Responder self-heals failed runs, and the team scales the bank to 226 verified labs (93.7% pass rate in the $80 run).</figcaption>
 
 ***
 
@@ -165,8 +183,12 @@ def _make_random_helpers(seed: str) -> tuple[Any, Any]:
 ***
 
 ## Repositories & Up Next in Part 4
+- **Game & Grader Repo**: [`wongcyrus/hkiit-cloud-guardians`](https://github.com/wongcyrus/hkiit-cloud-guardians)
 - **Generator Repo**: [`wongcyrus/gcp-game-rule-builder`](https://github.com/wongcyrus/gcp-game-rule-builder)
 - **Public Sample Runtime**: [`wongcyrus/gcp-game-rule-sample`](https://github.com/wongcyrus/gcp-game-rule-sample)
+- **Part 3 6-Agent Motion-Comic Story Video**: [Watch on YouTube (`UTMD8m_FJo4`)](https://youtu.be/UTMD8m_FJo4)
+- **Part 4 Google ADK Architecture Video**: [Watch on YouTube (`jomz9n-c4Xw`)](https://youtu.be/jomz9n-c4Xw)
+- **Part 5 `$0.26` Cycle & `$80` Scale-Up Video**: [Watch on YouTube (`lpd23woN9Go`)](https://youtu.be/lpd23woN9Go)
 - **Full 6-Min RPG & ADK Factory Showcase (EN / 粵語 / 國語)**: [Watch on YouTube (`lgXpJ5IzlJo`)](https://youtu.be/lgXpJ5IzlJo)
 - **Live Game Demo (Chapter 1 Battle & Grading)**: [HKIIT Cloud Guardians — Real GCP Lab Battle, Gemma 4 AI Tutor & Deploy Token Certification (YouTube)](https://youtu.be/lgXpJ5IzlJo?t=44)
 

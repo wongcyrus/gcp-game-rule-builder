@@ -9,7 +9,7 @@ cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/m
 
 {% youtube jomz9n-c4Xw %}
 
-> 🎬 **[Watch the Part 4 Google ADK Architecture Explainer (`https://youtu.be/jomz9n-c4Xw`)](https://youtu.be/jomz9n-c4Xw)** · **[Full 6-Min RPG & ADK Showcase (`https://youtu.be/lgXpJ5IzlJo`)](https://youtu.be/lgXpJ5IzlJo)**
+> 🎬 **[Watch the Part 4 Google ADK Architecture Explainer (`https://youtu.be/jomz9n-c4Xw`)](https://youtu.be/jomz9n-c4Xw)** · **[6-Agent Motion-Comic Story (`https://youtu.be/UTMD8m_FJo4`)](https://youtu.be/UTMD8m_FJo4)** · **[Full 6-Min Showcase (`https://youtu.be/lgXpJ5IzlJo`)](https://youtu.be/lgXpJ5IzlJo)**
 
 > **Series Overview**:
 > - **Part 1**: *Learn Google Cloud by Playing a Cloud Guardians RPG* — the gamified learning experience, 36-floor real-scale HKDI & IVE (Lee Wai Lee) Campus / HKIIT, Living GCP Architecture World, 11 Cloud Arcade mini-games, 4-trial capture battles, off-thread Gemma 4 E2B AI Tutor & 96 NPCs, campus Easter eggs, and classroom Exam Mode.
