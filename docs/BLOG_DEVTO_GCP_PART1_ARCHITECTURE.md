@@ -4,7 +4,7 @@ published: false
 description: "Why autonomous cloud lab generation needs 4-loop progressive gating, a 4-repo security boundary, fresh ADK sessions, Cross-Project IAM + ADC, and a 5-phase stateful grader lifecycle."
 tags: gcp, googleadk, terraform, gde
 series: "HKIIT Cloud Guardians & Autonomous Google ADK Lab Generator"
-cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/cover_gde.jpg
+cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/cover_gde.jpg?v=2
 ---
 
 {% youtube UTMD8m_FJo4 %}

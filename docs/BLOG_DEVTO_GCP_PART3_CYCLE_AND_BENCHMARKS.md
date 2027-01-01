@@ -4,7 +4,7 @@ published: false
 description: "Complete trace of task 164_uptime_check_create ($0.258780, zero Fixer retries): 6-agent system prompts, all 16 generated files, 3-mode pytest outputs, and $80 scale-up benchmarks (104/111 PASS, 93.7%, 226 verified tasks)."
 tags: gcp, terraform, testing, gde
 series: "HKIIT Cloud Guardians & Autonomous Google ADK Lab Generator"
-cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/cover_part3_gde.jpg
+cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/cover_part3_gde.jpg?v=2
 ---
 
 {% youtube lpd23woN9Go %}

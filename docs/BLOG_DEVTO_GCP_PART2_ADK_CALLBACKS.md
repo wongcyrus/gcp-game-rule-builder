@@ -4,7 +4,7 @@ published: false
 description: "How we wired 6 BaseAgent sub_agents for ADK Web UI (including CurriculumPlanner and NoveltyJudge), ADK branch isolation, native ADK SkillToolset (LAZY disclosure), after_model_callback FinOps, Lean MCP payload offloading, and fixed 11 real-world GCP/ADK bugs."
 tags: gcp, googleadk, gemini, gde
 series: "HKIIT Cloud Guardians & Autonomous Google ADK Lab Generator"
-cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/cover_part2_gde.jpg
+cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/cover_part2_gde.jpg?v=2
 ---
 
 {% youtube jomz9n-c4Xw %}
