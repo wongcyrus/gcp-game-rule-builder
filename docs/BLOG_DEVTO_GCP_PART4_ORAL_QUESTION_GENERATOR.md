@@ -60,6 +60,9 @@ We implemented the oral generator in `agents/gcp_oral_question_workflow.py` and 
 ![GcpOralQuestionWorkflowAgent — 4-Agent Cyclic ADK Graph Architecture](https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/diagram_part7_4agent_oral_adk_gcp.jpg?v=1)
 <figcaption>GcpOralQuestionWorkflowAgent(BaseAgent) orchestrating 4 cyclic stages (+ isolated FactualReviewAgent) with Google Developer Knowledge MCP, 21 LAZY ADK Skills, and fault-isolated back-edges.</figcaption>
 
+![Meet the Oral ADK Agents Team — 6-Panel Graphic Novel Roster](https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/comic_05_meet_the_oral_adk_agents.jpg?v=1)
+<figcaption>Meet the Oral ADK Agents Team: GcpOralScenarioMinerAgent, GcpDocsRubricAuthorAgent (Developer Knowledge MCP + 21 LAZY SkillToolset), GcpTrilingualLocalizerAgent (HK Cantonese zh-HK + zh-TW PITR guard), GcpOralFactualReviewAgent, GcpOralCalibrationCriticAgent, and AdkToolGuardMiddleware.</figcaption>
+
 ### How the 4 Stages (+ Isolated Factual Reviewer) Work Together
 
 | Stage | ADK `LlmAgent` (`sub_agents`) | Model & Tooling | Responsibility & Output Contract |
@@ -127,6 +130,9 @@ In Node 2 (`create_oral_rubric_toolsets` in `agents/gcp_oral_question_workflow.p
 ***
 
 ## 4. Inside the 5 Deterministic Quality & Calibration Gates (`agents/oral_question_quality.py`)
+
+![Oral Question Calibration & Fault-Isolated Back-Edges — 4-Panel Comic](https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/comic_06_oral_calibration_and_backedges.jpg?v=1)
+<figcaption>How the 4-stage oral generator grounds rubrics in official cloud.google.com docs, enforces spoken HK Cantonese (zh-HK) & PITR glossary guards, runs 3-way NFKC calibration (goodEn >= 80, goodZhHk >= 80, wrong < 60), and routes defects via fault-isolated back-edges to complete 35 GCP services for $3.84.</figcaption>
 
 Once Node 3 produces a localized `OralQuestion` (`en`, `zh-HK`, `zh-TW`), Node 4 runs `verify_and_calibrate_question()` across **five deterministic gates**:
 
