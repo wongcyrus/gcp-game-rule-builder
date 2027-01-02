@@ -16,7 +16,8 @@
   <a href="https://youtu.be/lpd23woN9Go">Part 5: $0.26 Cycle &amp; $80 Scale-Up Video</a><br/>
   <a href="docs/BLOG_DEVTO_GCP_PART1_ARCHITECTURE.md">Blog Part 3: 6-Agent, 4-Loop Architecture</a> •
   <a href="docs/BLOG_DEVTO_GCP_PART2_ADK_CALLBACKS.md">Blog Part 4: Inside Google ADK &amp; SkillToolset</a> •
-  <a href="docs/BLOG_DEVTO_GCP_PART3_CYCLE_AND_BENCHMARKS.md">Blog Part 5: $0.26 Cycle &amp; 226-Task Benchmarks</a>
+  <a href="docs/BLOG_DEVTO_GCP_PART3_CYCLE_AND_BENCHMARKS.md">Blog Part 5: $0.26 Cycle &amp; 226-Task Benchmarks</a> •
+  <a href="docs/BLOG_DEVTO_GCP_PART4_ORAL_QUESTION_GENERATOR.md">Blog Part 7: 4-Agent ADK Oral Question Generator</a>
 </p>
 
 ---
@@ -120,10 +121,13 @@ python scripts/sync_google_skills.py
 # CLI workflow (includes lightweight FastAPI live dashboard at http://127.0.0.1:8080)
 python workflow.py --count 1
 
+# 4-Agent Cyclic Google ADK Oral Question Bank Generator (exports to HKIIT Cloud Guardians server bank)
+python -m agents.gcp_oral_question_workflow --count 4 --output "../gcp-pocket-rpg/src/platform_api/oral_bank_data.json"
+
 # Google ADK Web UI (live native sub_agent Graph, Traces, State & Events)
 adk web adk_app
 
-# Offline unit test suite (90 tests)
+# Offline unit test suite (96 tests)
 python -m pytest -q
 ```
 
@@ -142,4 +146,6 @@ python -m pytest -q
   - [Dev.to Part 3 — 6-Agent, 4-Loop Architecture, Comic Story & 5-Phase Lifecycle](docs/BLOG_DEVTO_GCP_PART1_ARCHITECTURE.md)
   - [Dev.to Part 4 — Official 6-Agent ADK Streaming, Callbacks & Bug Chronicle](docs/BLOG_DEVTO_GCP_PART2_ADK_CALLBACKS.md)
   - [Dev.to Part 5 — `$0.26` Cycle Trace, 16 Artifacts & `$80` Scale-Up Benchmarks](docs/BLOG_DEVTO_GCP_PART3_CYCLE_AND_BENCHMARKS.md)
+  - [Dev.to Part 6 — 6 On-Device Gemma 4 E2B WebGPU Use Cases & Hybrid Voice-Only Oral Defense (`hkiit-cloud-guardians`)](https://github.com/wongcyrus/hkiit-cloud-guardians/blob/main/docs/BLOG_PART6_GEMMA4_WEBAI_AND_VOICE_ORAL_DEFENSE.md)
+  - [Dev.to Part 7 — Gen-Question on Google ADK: 4-Agent Cyclic Oral Question Bank Generator](docs/BLOG_DEVTO_GCP_PART4_ORAL_QUESTION_GENERATOR.md)
   - [Complete Cycle Dossier (`164_uptime_check_create`)](docs/BLOG_CYCLE_DOSSIER.md) & [CHANGELOG.md](CHANGELOG.md)
