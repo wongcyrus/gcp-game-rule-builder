@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://www.youtube.com/playlist?list=PLNSMDTV0RoT4"><strong>Full Video Playlist (All 15 Official Videos)</strong></a> •
-  <a href="https://youtu.be/lgXpJ5IzlJo">Full 6-Min RPG &amp; ADK Showcase (EN/粵/國)</a> •
+  <a href="https://www.youtube.com/playlist?list=PLNSMDTV0RoT4"><strong>Full Video Playlist (All 14 Official Videos)</strong></a> •
+  <a href="https://youtu.be/RKWXOcW8fuY">Official Master Promotion Video (2:36)</a> •
   <a href="https://youtu.be/UTMD8m_FJo4">Part 3: 6-Agent Comic Story Video</a> •
   <a href="https://youtu.be/jomz9n-c4Xw">Part 4: Google ADK Architecture Video</a> •
   <a href="https://youtu.be/lpd23woN9Go">Part 5: $0.26 Cycle &amp; $80 Scale-Up Video</a><br/>
@@ -140,8 +140,8 @@ python -m pytest -q
 - **Post-Fix `$2` Trace Run**: **5 / 5** tasks passed with **80.0%** zero-shot pass rate (up from `52.6%`) and **$0.3681** average cost/task (including full `after_model_callback` Reviewer billing).
 - **160+ to 226-Task `$80` Scale-Up (`GcpCurriculumPlannerAgent` + `GcpTaskNoveltyJudgeAgent`)**: Scaling past 160 tasks by replacing the static `0.85` cosine gate and 49 KB flat avoid-list prompt with the 3-agent Loop 1 cut `IdeaAgent` cost **`4×–12×`** (`$0.073–$0.228 → $0.018`, `4,705 in / 1,508 out`), amortized 5-slot batch planning to **`$0.006/task`**, gated gray-zone overlaps for **`$0.008–$0.012/call`**, and achieved a **`93.7%` live pass rate (`104 / 111` verified tasks)** in our **`$80` production scale-up run**—growing the total verified bank to **`226` GCP tasks** (`196` private + `30` public).
 - **Deep Dive & Videos**:
-  - **Full Video Playlist:** [HKIIT Cloud Guardians — Official Demos & Google ADK Guides (All 15 Videos)](https://www.youtube.com/playlist?list=PLNSMDTV0RoT4)
-  - [Full 6-Min HKIIT Cloud Guardians & ADK Showcase (YouTube)](https://youtu.be/lgXpJ5IzlJo)
+  - **Full Video Playlist:** [HKIIT Cloud Guardians — Official Demos & Google ADK Guides (All 14 Videos)](https://www.youtube.com/playlist?list=PLNSMDTV0RoT4)
+  - [Official Master Promotion Video — HKIIT Cloud Guardians (YouTube)](https://youtu.be/RKWXOcW8fuY)
   - [Part 3 Video — Meet the 6 Google ADK Agents (Motion-Comic Story)](https://youtu.be/UTMD8m_FJo4)
   - [Part 4 Video — Inside Google ADK Architecture, SkillToolset & Callbacks](https://youtu.be/jomz9n-c4Xw)
   - [Part 5 Video — `$0.26` Cycle & `$80` Scale-Up (`226` Verified Labs)](https://youtu.be/lpd23woN9Go)
