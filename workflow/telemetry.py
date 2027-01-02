@@ -468,6 +468,26 @@ def extract_usage_from_result(result: Any) -> tuple[int, int, int, int]:
 # Cached content reads receive a 90% discount (0.10x input rate).
 _VERTEX_GEMINI_RATES: tuple[tuple[str, ModelRates], ...] = (
     (
+        "gemini-4-hydrogen",
+        ModelRates(
+            input_per_1m=1.25,
+            output_per_1m=10.00,
+            cache_read_per_1m=0.125,
+            cache_write_per_1m=0.0,
+            source="vertex-catalog",
+        ),
+    ),
+    (
+        "gemini-4-argon",
+        ModelRates(
+            input_per_1m=1.25,
+            output_per_1m=10.00,
+            cache_read_per_1m=0.125,
+            cache_write_per_1m=0.0,
+            source="vertex-catalog",
+        ),
+    ),
+    (
         "gemini-4-carbon",
         ModelRates(
             input_per_1m=1.25,

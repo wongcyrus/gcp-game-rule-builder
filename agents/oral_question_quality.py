@@ -132,6 +132,46 @@ class OralConcept(BaseModel):
         return self
 
 
+class OralPrompts(BaseModel):
+    """Explicitly typed trilingual prompts so Vertex AI response_schema allows en-US, zh-HK, and zh-TW."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    en_us: str = Field(alias="en-US", default="")
+    zh_hk: str = Field(alias="zh-HK", default="")
+    zh_tw: str = Field(alias="zh-TW", default="")
+    zh_cn: str = Field(alias="zh-CN", default="")
+
+    def get(self, key: str, default: str = "") -> str:
+        mapping = {
+            "en-US": self.en_us,
+            "en_us": self.en_us,
+            "zh-HK": self.zh_hk,
+            "zh_hk": self.zh_hk,
+            "zh-TW": self.zh_tw,
+            "zh_tw": self.zh_tw,
+            "zh-CN": self.zh_cn,
+            "zh_cn": self.zh_cn,
+        }
+        val = mapping.get(key, default)
+        return val if val else default
+
+    def __getitem__(self, key: str) -> str:
+        val = self.get(key)
+        if not val and key not in ("en-US", "zh-HK", "zh-TW", "zh-CN", "en_us", "zh_hk", "zh_tw", "zh_cn"):
+            raise KeyError(key)
+        return val
+
+    def values(self) -> list[str]:
+        return [v for v in (self.en_us, self.zh_hk, self.zh_tw, self.zh_cn) if v]
+
+    def items(self) -> list[tuple[str, str]]:
+        out = [("en-US", self.en_us), ("zh-HK", self.zh_hk), ("zh-TW", self.zh_tw)]
+        if self.zh_cn:
+            out.append(("zh-CN", self.zh_cn))
+        return out
+
+
 class OralQuestion(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
@@ -141,12 +181,26 @@ class OralQuestion(BaseModel):
     status: Literal["draft", "approved", "retired"] = "draft"
     expected_revision: int | None = Field(alias="expectedRevision", default=None)
     title: str = Field(min_length=1, max_length=150)
-    prompts: dict[str, str]
+    prompts: OralPrompts
     concepts: list[OralConcept] = Field(min_length=2, max_length=8)
     misconceptions: list[str] = Field(default_factory=list, max_length=12)
     acceptable_answers: list[str] = Field(alias="acceptableAnswers", default_factory=list, max_length=12)
     reference_answer: str = Field(alias="referenceAnswer", min_length=1, max_length=2000)
     gcp_doc_citations: list[str] = Field(alias="gcpDocCitations", default_factory=list)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _coerce_prompts(cls, data: Any) -> Any:
+        if isinstance(data, dict) and isinstance(data.get("prompts"), dict):
+            raw_p = data["prompts"]
+            data = dict(data)
+            data["prompts"] = OralPrompts(
+                en_us=str(raw_p.get("en-US") or raw_p.get("en_us") or raw_p.get("en") or ""),
+                zh_hk=str(raw_p.get("zh-HK") or raw_p.get("zh_hk") or raw_p.get("hk") or ""),
+                zh_tw=str(raw_p.get("zh-TW") or raw_p.get("zh_tw") or raw_p.get("tw") or ""),
+                zh_cn=str(raw_p.get("zh-CN") or raw_p.get("zh_cn") or raw_p.get("cn") or ""),
+            )
+        return data
 
 
 class SyntheticTranscripts(BaseModel):
@@ -456,8 +510,13 @@ def summarize_existing_question(question: OralQuestion | dict[str, Any]) -> dict
     qid = str(question.get("id") or "").strip()
     if not qid:
         return None
-    prompts = question.get("prompts") if isinstance(question.get("prompts"), dict) else {}
-    en_prompt = str(prompts.get("en-US") or question.get("enPrompt") or question.get("question") or "").strip()
+    raw_prompts = question.get("prompts")
+    if isinstance(raw_prompts, OralPrompts):
+        en_prompt = raw_prompts.get("en-US", "").strip()
+    elif isinstance(raw_prompts, dict):
+        en_prompt = str(raw_prompts.get("en-US") or raw_prompts.get("en_us") or question.get("enPrompt") or question.get("question") or "").strip()
+    else:
+        en_prompt = str(question.get("enPrompt") or question.get("question") or "").strip()
     raw_concepts = question.get("concepts") or []
     concepts: list[str] = []
     for c in raw_concepts:

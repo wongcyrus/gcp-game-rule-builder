@@ -9,7 +9,7 @@ from typing import Any
 
 _MUTATING_TOOLS = frozenset({"write_file", "edit_file", "create_directory", "move_file"})
 _BLOCKED_TOOLS = frozenset({"run_skill_script"})
-_WRITE_FILE_TOOLS = frozenset({"write_file", "edit_file"})
+_WRITE_FILE_TOOLS = frozenset({"write_file", "edit_file", "validate_oral_rubric_local"})
 _RESEARCH_TOOLS = frozenset(
     {
         "list_directory",
