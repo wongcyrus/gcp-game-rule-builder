@@ -9,7 +9,7 @@ cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/m
 
 {% youtube UTMD8m_FJo4 %}
 
-> 🎬 **[Watch the 6-Agent Motion-Comic Story (`https://youtu.be/UTMD8m_FJo4`)](https://youtu.be/UTMD8m_FJo4)** · **[Official Master Promotion Video (`https://youtu.be/RKWXOcW8fuY`)](https://youtu.be/RKWXOcW8fuY)**
+> 🎬 **[Watch the 6-Agent Motion-Comic Story (`https://youtu.be/UTMD8m_FJo4`)](https://youtu.be/UTMD8m_FJo4)** · **[Official Master Promotion Video (`https://youtu.be/Fa7r0hW3a1Y`)](https://youtu.be/Fa7r0hW3a1Y)**
 
 > 📺 **Full Video Playlist:** [HKIIT Cloud Guardians — Official Demos & Google ADK Guides (All 14 Videos)](https://www.youtube.com/playlist?list=PLNSMDTV0RoT4)
 
@@ -193,7 +193,7 @@ def _make_random_helpers(seed: str) -> tuple[Any, Any]:
 - **Part 3 6-Agent Motion-Comic Story Video**: [Watch on YouTube (`UTMD8m_FJo4`)](https://youtu.be/UTMD8m_FJo4)
 - **Part 4 Google ADK Architecture Video**: [Watch on YouTube (`jomz9n-c4Xw`)](https://youtu.be/jomz9n-c4Xw)
 - **Part 5 `$0.26` Cycle & `$80` Scale-Up Video**: [Watch on YouTube (`lpd23woN9Go`)](https://youtu.be/lpd23woN9Go)
-- **Official Master Promotion Video (`2:36`)**: [Watch on YouTube (`RKWXOcW8fuY`)](https://youtu.be/RKWXOcW8fuY)
+- **Official Master Promotion Video (`4:00`)**: [Watch on YouTube (`Fa7r0hW3a1Y`)](https://youtu.be/Fa7r0hW3a1Y)
 
 In **Part 4**, we open the hood on Google ADK: how `AdkToolGuardMiddleware` implements `before_tool_callback`, `after_tool_callback`, and `after_model_callback`, plus the 11 real bugs we hit and fixed (including ADK `branch` isolation and scaling Loop 1 past 160 tasks).
 

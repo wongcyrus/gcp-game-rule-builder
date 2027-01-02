@@ -9,9 +9,9 @@ cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/m
 
 <!-- Dev.to Publishing Note: Select the "Google Developer Experts" organization before publishing. -->
 
-{% youtube RKWXOcW8fuY %}
+{% youtube Fa7r0hW3a1Y %}
 
-> 🎬 **[Watch the Official Master Promotion Video (`https://youtu.be/RKWXOcW8fuY`)](https://youtu.be/RKWXOcW8fuY)** · **[Part 3: 6-Agent Motion-Comic Story (`https://youtu.be/UTMD8m_FJo4`)](https://youtu.be/UTMD8m_FJo4)** · **[Part 4: Google ADK Architecture (`https://youtu.be/jomz9n-c4Xw`)](https://youtu.be/jomz9n-c4Xw)**
+> 🎬 **[Watch the Official Master Promotion Video (`https://youtu.be/Fa7r0hW3a1Y`)](https://youtu.be/Fa7r0hW3a1Y)** · **[Part 3: 6-Agent Motion-Comic Story (`https://youtu.be/UTMD8m_FJo4`)](https://youtu.be/UTMD8m_FJo4)** · **[Part 4: Google ADK Architecture (`https://youtu.be/jomz9n-c4Xw`)](https://youtu.be/jomz9n-c4Xw)**
 
 > 📺 **Full Video Playlist:** [HKIIT Cloud Guardians — Official Demos & Google ADK Guides (All 14 Videos)](https://www.youtube.com/playlist?list=PLNSMDTV0RoT4)
 
