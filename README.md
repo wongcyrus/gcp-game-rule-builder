@@ -146,6 +146,6 @@ python -m pytest -q
   - [Dev.to Part 3 — 6-Agent, 4-Loop Architecture, Comic Story & 5-Phase Lifecycle](docs/BLOG_DEVTO_GCP_PART1_ARCHITECTURE.md)
   - [Dev.to Part 4 — Official 6-Agent ADK Streaming, Callbacks & Bug Chronicle](docs/BLOG_DEVTO_GCP_PART2_ADK_CALLBACKS.md)
   - [Dev.to Part 5 — `$0.26` Cycle Trace, 16 Artifacts & `$80` Scale-Up Benchmarks](docs/BLOG_DEVTO_GCP_PART3_CYCLE_AND_BENCHMARKS.md)
-  - [Dev.to Part 6 — 6 On-Device Gemma 4 E2B WebGPU Use Cases & Hybrid Voice-Only Oral Defense (`hkiit-cloud-guardians`)](https://github.com/wongcyrus/hkiit-cloud-guardians/blob/main/docs/BLOG_PART6_GEMMA4_WEBAI_AND_VOICE_ORAL_DEFENSE.md)
+  - [Dev.to Part 6 — 5 On-Device Gemma 4 E2B WebGPU UX Capabilities & 100% Server-Side Voice-Only Oral Defense (`hkiit-cloud-guardians`)](https://github.com/wongcyrus/hkiit-cloud-guardians/blob/main/docs/BLOG_PART6_GEMMA4_WEBAI_AND_VOICE_ORAL_DEFENSE.md)
   - [Dev.to Part 7 — Gen-Question on Google ADK: 4-Agent Cyclic Oral Question Bank Generator](docs/BLOG_DEVTO_GCP_PART4_ORAL_QUESTION_GENERATOR.md)
   - [Complete Cycle Dossier (`164_uptime_check_create`)](docs/BLOG_CYCLE_DOSSIER.md) & [CHANGELOG.md](CHANGELOG.md)
