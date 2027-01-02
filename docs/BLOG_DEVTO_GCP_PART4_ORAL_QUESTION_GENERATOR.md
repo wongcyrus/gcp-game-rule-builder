@@ -63,6 +63,10 @@ We implemented the oral generator in `agents/gcp_oral_question_workflow.py` and 
 ![Meet the Oral ADK Agents Team — 6-Panel Graphic Novel Roster](https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/comic_05_meet_the_oral_adk_agents.jpg?v=1)
 <figcaption>Meet the Oral ADK Agents Team: GcpOralScenarioMinerAgent, GcpDocsRubricAuthorAgent (Developer Knowledge MCP + 21 LAZY SkillToolset), GcpTrilingualLocalizerAgent (HK Cantonese zh-HK + zh-TW PITR guard), GcpOralFactualReviewAgent, GcpOralCalibrationCriticAgent, and AdkToolGuardMiddleware.</figcaption>
 
+> 🎬 **Watch the Agent Comic Explainer — *[6-Agent Google ADK Oral Question Generator | MCP + 21 Skills + $3.84 for 35 GCP Services](https://youtu.be/279wiTcHBrU)***
+
+{% youtube 279wiTcHBrU %}
+
 ### How the 4 Stages (+ Isolated Factual Reviewer) Work Together
 
 | Stage | ADK `LlmAgent` (`sub_agents`) | Model & Tooling | Responsibility & Output Contract |

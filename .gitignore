@@ -20,3 +20,4 @@ task_embeddings.json
 task_ideas_memory.json
 task_lessons.json
 *.log
+docs/videos/*.mp4
