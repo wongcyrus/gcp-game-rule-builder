@@ -264,10 +264,15 @@ Following the 3-Agent Loop 1 upgrade (`GcpCurriculumPlannerAgent` + compact `Gcp
 | **18-Domain Coverage Expansion** | **`dns` (`10`), `cloudbuild` (`8`), `compute` (`7`)** | Plus `iam` (`36`), `vpc` (`18`), `run` (`17`), `pubsub` (`17`), `bigquery` (`12`), `storage` (`11`), `workflows` (`8`), `secretmanager` (`8`) |
 | **#1 Remaining Failure Mode (`4 / 7` fails)** | **Cloud Run Direct VPC Egress subnet lock** | Tasks `429`, `499`, `532`, and `574` passed `test_01`–`test_05` (`4 passed`) and failed **only** in `test_06_cleanup.py` (`HTTP 400: subnetwork is already being used`) because GCP holds serverless VPC egress IP locks for ~1–3 min after service deletion |
 
-### End-to-End Economics for a 100-Student Course
-Combining the **offline curriculum generator** (Parts 3–5) with the **serverless game runtime** (Parts 1–2):
-- **Build 50 live-verified GCP tasks once:** `~$13–$16` one-time (`~$0.26–$0.31/task`, or `~$0.13–$0.16` per student).
-- **Run 100 active students (`2,000` live lab runs/month) with on-device Gemma 4 AI Tutor:** `~$15.15/month` with GCP free tier (`~$21.30/month` pure pay-as-you-go), or **`~$0.15–$0.21` per student/month** (full breakdown in Part 2 & [`hkiit-cloud-guardians/docs/RUNNING_COST_100_STUDENTS.md`](https://github.com/wongcyrus/hkiit-cloud-guardians/blob/main/docs/RUNNING_COST_100_STUDENTS.md)).
+### End-to-End Economics for a 100-Student Course (Task Generation + Oral Question Bank + Runtime)
+Combining the **6-agent hands-on task generator** (Parts 3–5), the **4-agent oral question bank generator** (Part 7), and the **serverless game & hybrid voice runtime** (Parts 1, 2 & 6):
+
+| Cost Pillar | Unit Cost | Full Curriculum / Cohort Total | Notes |
+| :--- | ---: | ---: | :--- |
+| **1. Hands-On Terraform Lab Generation (`Parts 3–5`)** | **`$0.2588` zero-shot** (`~$0.37–$0.77` all-in w/ retries) | **`~$13–$16`** for 50 tasks (`~$80` for 104 tasks / 226-task bank) | 6 ADK agents + 16 files + 3-mode live `pytest` (`full`, `skip`, `wrong`) |
+| **2. Trilingual Oral Question Bank Generation (`Part 7`)** | **`~$0.120 / question`** (`~46.4K` tokens, `100%` 1-cycle pass) | **`~$3.84–$4.20` one-time** (`35` GCP services) | 4 ADK agents (`Miner` → `DocsRubricAuthor` + MCP + 21 Skills → `Localizer` → `CalibrationCritic`) |
+| **3. Live Oral Defense Grading Runtime (`Part 6`)** | **`$0.00` on-device** (`~$0.00018` Cloud Function fallback) | **`$0.00–$0.36 / month`** (`2,000` spoken attempts) | On-device Gemma 4 E2B WebGPU first; scale-to-zero (`min=0`) `gemini-2.5-flash` fallback w/ 4-tier rate limit |
+| **4. Live Terraform Grader & Campus Runtime (`Part 2`)** | **`~$0.007–$0.010 / lab run`** (`$0.00` idle compute) | **`~$15.15 / month`** w/ Free Tier (`~$21.31` PAYG) | **100 active students (`~$0.15 / student / mo`)** — full breakdown in [`docs/RUNNING_COST_100_STUDENTS.md`](https://github.com/wongcyrus/hkiit-cloud-guardians/blob/main/docs/RUNNING_COST_100_STUDENTS.md) |
 
 ***
 

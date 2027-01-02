@@ -33,6 +33,7 @@ cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/m
     4. **Source-Backed Factual Review Gate** (`bind_source_evidence` verifies verbatim `cloud.google.com` excerpts before an isolated `GcpOralFactualReviewAgent` audits every field), and
     5. **3-Way Live Calibration Gate** (runs the exact Two-Phase `NFKC` Verbatim Substring Grader against synthetic `goodEn`, `goodZhHk`, and `wrongMisconception` transcripts—requiring `goodEn >= 80`, `goodZhHk >= 80`, and `wrongMisconception < 60`).
 - **Targeted Fault-Isolated Loop-Back Routing (`classify_failure_stage`):** Instead of restarting the entire 4-agent pipeline on failure, `classify_failure_stage()` routes defects back to the exact responsible node (`"localization"` → Node 3, `"rubric"` → Node 2, `"topic"` → Node 1), preserving verified upstream work and cutting retry token spend by `50–70%`.
+- **Full 35-Service Generation & Classroom FinOps (`~$0.12` per Oral Question vs. `~$0.26–$0.77` per Terraform Lab):** Generating and calibrating all **35 GCP services** (`1,484,439` tokens across `32` newly generated services, `100%` first-cycle pass rate) cost **`$3.84 USD` total (`~$0.120 USD / question`)**, while ongoing classroom grading costs **`$0.00` on-device** with Gemma 4 E2B WebGPU (or `~$0.00018 / attempt` via the scale-to-zero `gemini-2.5-flash` Cloud Function fallback).
 
 ![Part 7 TL;DR Infographic — Autonomous GCP Oral Question Bank Generator on Google ADK](https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/tldr_part7_oral_question_generator.jpg?v=1)
 <figcaption>Part 7 at a glance — 4-agent cyclic Google ADK pipeline, Developer Knowledge MCP + 21 LAZY skills, 5 deterministic calibration gates, and fault-isolated back-edges.</figcaption>
@@ -233,10 +234,11 @@ When calibrated through Gate 5 (`verify_and_calibrate_question`):
 Just like our 6-agent lab generator, `agents/gcp_oral_question_workflow.py` emits OpenTelemetry GenAI graph spans (`invoke_graph gcp-oral-question-pipeline` + per-node child spans via `agents/otel_tracing.py`), tracks exact token and USD cost per stage via `UsageTracker` (`services/C7E2-9256-1C43`), exports a deterministic Mermaid state-machine diagram via `extract_oral_graph_topology()`, and runs from the CLI or ADK Runner:
 
 ```bash
-# Generate 4 calibrated trilingual oral defense questions and export to HKIIT Cloud Guardians
+# Generate & calibrate all 35 GCP services into HKIIT Cloud Guardians
 python -m agents.gcp_oral_question_workflow \
-  --count 4 \
-  --difficulty intermediate \
+  --services all \
+  --skip-existing \
+  --concurrency 4 \
   --output "../gcp-pocket-rpg/src/platform_api/oral_bank_data.json"
 
 # Print the 4-Agent Cyclic ADK Mermaid graph topology
@@ -245,6 +247,31 @@ python -m agents.gcp_oral_question_workflow --print-mermaid
 # Run the 96-test unit suite (including all 5 oral quality gates, NFKC calibration & ADK workflow routing)
 pytest -q
 ```
+
+***
+
+## 6. FinOps Benchmarks: Oral Question Generation (`$0.12 / question`) vs. Hands-On Task Generation (`$0.26–$0.77 / task`)
+
+Because `UsageTracker` in `workflow/telemetry.py` queries the live **Google Cloud Billing Catalog API (`services/C7E2-9256-1C43`)** and records exact uncached input, cached context reads, and output/thought tokens across every ADK `after_model_callback`, we can compare the exact economics of our **4-Agent Oral Question Bank Generator** (`Part 7`) against our **6-Agent Hands-On Terraform Lab Generator** (`Parts 3–5`):
+
+### A. Live 35-Service Oral Question Bank Run (`oral_bank_data.json`)
+
+| Metric | Live 35-Service Oral Generation Result | Engineering Notes |
+| :--- | :--- | :--- |
+| **GCP Services Covered** | **`35 / 35` (`100%` of game catalog)** | `apigee`, `armor`, `artifactregistry`, `bigquery`, `cdn`, `cloudbuild`, `cloudshell`, `composer`, `compute`, `dataflow`, `dataproc`, `dns`, `eventarc`, `firestore`, `functions`, `gemma`, `gke`, `iam`, `kms`, `loadbalancing`, `logging`, `monitoring`, `nat`, `pubsub`, `run`, `scheduler`, `secretmanager`, `spanner`, `sql`, `storage`, `terraform`, `trace`, `vertexai`, `vpc`, `workflows` |
+| **First-Cycle Calibration Pass Rate** | **`32 / 32` (`100%` in Cycle 1)** | Every newly generated question scored **`goodEn = 100`**, **`goodZhHk = 100`**, and **`wrongMisconception = 0`** on Cycle 1 once `OralPrompts` explicitly typed `en-US`, `zh-HK`, and `zh-TW` in Vertex AI `response_schema` |
+| **Total Tokens Across 32 New Questions** | **`1,484,439` tokens** (`~46,388` tokens / question) | `35,103` (`apigee` smoke test) + `1,412,024` (`30`-service batch) + `37,312` (`workflows` completion) |
+| **Average Wall-Clock Time** | **`~93.0s` / question** (`~23s` effective at `--concurrency 4`) | All 32 new service questions completed in **~14 minutes** |
+| **Total Generation Spend** | **`$3.84 USD` total** (`~$4.20 USD` for all 35) | `$0.0987` (`apigee`) + `$3.6322` (`30`-service batch) + `$0.1117` (`workflows`) |
+| **Average Cost per Calibrated Oral Question** | **`~$0.120 USD / question`** | Model split: `gemini-3.8-flash` (`$0.15/$0.60` per 1M) for Miner & Localizer; `gemini-4-hydrogen` (`$1.25/$10.00` per 1M) for Docs Rubric Author & Calibration Critic, capped at `max_pre_write_research_calls = 4` |
+
+### B. Side-by-Side Cost Comparison: Oral Question Generator vs. Hands-On Task Generator vs. Classroom Runtime
+
+| Pipeline / Phase | Agents & Verification Loop | Single-Item Token Footprint | One-Time Zero-Shot Cost | All-In Scale-Up Cost (with Retries) | Full Bank / 100-Student Total |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| **1. Oral Question Bank Generator (`Part 7`)** | **4 ADK Agents** (`Miner` → `DocsRubricAuthor` + MCP + 21 Skills → `TrilingualLocalizer` → `CalibrationCritic` + 5 Gates) | `~35K–46K` tokens | **`~$0.099–$0.120` / question** | **`~$0.120` / question** (`100%` 1-cycle pass) | **`~$4.20 USD` one-time** (`35` GCP services + `24` campus kiosks) |
+| **2. Hands-On Terraform Lab Generator (`Parts 3–5`)** | **6 ADK Agents** (`CurriculumPlanner` → `Idea` → `NoveltyJudge` → `Generator` → `FairnessReviewer` → `Fixer` + 3-mode live `pytest`) | `~81K` uncached + `~236K` cached tokens | **`$0.2588` / task** (`164_uptime_check_create`) | **`~$0.37–$0.77` / task** (`93.7%` pass across `104/111` tasks) | **`~$80.00 USD` one-time** (`104` new tasks; `226` total verified labs) |
+| **3. Live Classroom Runtime (`Parts 2 & 6`)** | **On-Device Gemma 4 E2B WebGPU** (`Tier 1`) + **Scale-to-Zero Cloud Function `gemini-2.5-flash`** (`Tier 2`, `min=0`) + **Cloud Run `pytest` Grader** | `~750` tokens / fallback voice attempt (`0` cloud tokens on WebGPU) | **`$0.00` / voice check** on Gemma 4 (`~$0.00018` on Cloud Function fallback) | **`~$0.007–$0.010` / hands-on lab run** (`grader-worker`) | **`~$15.15 / month`** for **100 active students** (`~$0.15 / student / mo`, `$0.00` idle compute) |
 
 ***
 
