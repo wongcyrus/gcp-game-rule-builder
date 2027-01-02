@@ -24,6 +24,7 @@ cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/m
 
 ## TL;DR
 
+- **CI/CD Drift Detection & Automatic Catch-Up:** Because GCP APIs, Terraform providers, IAM defaults, and Vertex AI models (like `gemini-2.5-flash` retirement) evolve constantly, static lab banks silently rot—this multi-agent generator lets CI/CD automatically verify existing tasks against live GCP + official Developer Knowledge MCP docs, catch broken labs, regenerate fresh replacements without manual rewrites, and mint private cohort exam banks off GitHub.
 - **4-Loop Engineering beats single-shot LLM authoring:** Idea/Novelty → Authoring + `$0` local checks → isolated Fairness Judge → 3-mode live `pytest` calibration + Fixer memory (`52.6% → 80.0%` zero-shot pass rate).
 - **4-repo security boundary:** Generator, public sample tasks, private assignment packs, and grader runtime stay strictly isolated so students can never inspect `answer.tf`.
 - **Fresh ADK sessions + zero-key grading:** Each agent role starts a clean `InMemorySessionService` run while runtime `session.json` randomizes every student resource name.
@@ -60,6 +61,8 @@ In the past, creating hands-on Google Cloud learning exercises was a completely 
 - **Every single exercise requires 16 coordinated artifacts**: A creator has to write a spoiler-free challenge brief, a Console walkthrough, `setup.tf`, a calibration `answer.tf`, a broken `wrong_answer.tf` fixture, live `google-cloud-*` SDK assertions, and idempotent cleanup—then manually deploy, test, and tear down against a real GCP project.
 
 By combining **Google ADK** multi-agent orchestration (`gemini-4-carbon` for authoring/review and `gemini-3.8-flash` for ideation), **Native ADK `SkillToolset`** (`21` curated Google Cloud & HashiCorp skills), and **Lean MCP** (**Google Developer Knowledge MCP** + **Filesystem MCP**, zero Docker/Terraform MCP overhead), **`gcp-game-rule-builder`** applies **Loop Engineering** to automate that entire lifecycle while grounding every exercise against the latest official GCP docs and live cloud verification.
+
+> **Why this design? (CI/CD Drift Detection, Automatic Catch-Up & Fresh Private Cohort Banks):** Hand-written cloud labs silently rot because Google Cloud APIs, `hashicorp/google` Terraform providers, IAM defaults, and Vertex AI models (such as `gemini-2.5-flash` retirement) evolve continuously. Manually auditing and rewriting 200+ labs every semester doesn't scale, yet skipping verification leaves students hitting broken labs during graded exams. Building an autonomous multi-agent generator lets **CI/CD automatically verify existing tasks against live GCP and official Developer Knowledge MCP docs, detect drifted or broken labs, and autonomously regenerate fresh GCP tasks to catch up with new cloud features without manual rewrites**—while also letting instructors generate **fresh, private cohort banks off GitHub** for production exams.
 
 ***
 

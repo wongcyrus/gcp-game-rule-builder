@@ -266,6 +266,8 @@ Following the 3-Agent Loop 1 upgrade (`GcpCurriculumPlannerAgent` + compact `Gcp
 | **18-Domain Coverage Expansion** | **`dns` (`10`), `cloudbuild` (`8`), `compute` (`7`)** | Plus `iam` (`36`), `vpc` (`18`), `run` (`17`), `pubsub` (`17`), `bigquery` (`12`), `storage` (`11`), `workflows` (`8`), `secretmanager` (`8`) |
 | **#1 Remaining Failure Mode (`4 / 7` fails)** | **Cloud Run Direct VPC Egress subnet lock** | Tasks `429`, `499`, `532`, and `574` passed `test_01`–`test_05` (`4 passed`) and failed **only** in `test_06_cleanup.py` (`HTTP 400: subnetwork is already being used`) because GCP holds serverless VPC egress IP locks for ~1–3 min after service deletion |
 
+> **Why this design? (Turning Curriculum Maintenance into Automated CI/CD Catch-Up & Private Exam Banks):** At **`$0.26–$0.77` per live-verified task** (`93.7%` pass rate) and **`$0.12` per oral question**, maintaining a 200+ lab curriculum stops being a multi-week manual chore. Whenever Google Cloud updates Terraform providers, changes IAM defaults, launches new features, or retires Vertex AI models (like `gemini-2.5-flash`), **CI/CD can automatically sweep existing tasks against live GCP + official Developer Knowledge MCP docs, catch drifted or broken labs, and autonomously regenerate fresh replacements to catch up**—while instructors can mint a brand-new, private 50-task cohort bank off GitHub for `~$13–$16` each semester so exams never go stale or leak across cohorts.
+
 ### End-to-End Economics for a 100-Student Course (Task Generation + Oral Question Bank + Runtime)
 Combining the **6-agent hands-on task generator** (Parts 3–5), the **4-agent oral question bank generator** (Part 7), and the **serverless game & hybrid voice runtime** (Parts 1, 2 & 6):
 

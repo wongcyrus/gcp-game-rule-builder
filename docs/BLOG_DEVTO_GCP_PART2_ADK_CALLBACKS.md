@@ -67,6 +67,8 @@ root_agent = GcpRuleBuilderWorkflowAgent(
 )
 ```
 
+> **Why this design? (`BaseAgent` + `include_contents="none"` + Isolated `branch`):** Running all 6 roles inside a single shared conversation causes unbounded context-window growth and lets the Reviewer see the Generator's reasoning instead of judging the student artifacts blindly. Using official ADK `BaseAgent` orchestration with `include_contents="none"` and per-invocation `branch` isolation bounds token cost, guarantees true blind auditing, and keeps every transition observable in ADK Web UI.
+
 ***
 
 ## 2. Lifecycle Middleware (`AdkToolGuardMiddleware`)
@@ -128,6 +130,8 @@ Instead, we paired **Lean MCP** with **Native Google ADK `SkillToolset`** (`goog
 1. **Google Developer Knowledge MCP (`https://developerknowledge.googleapis.com/mcp`)**: Exposes `search_documents`, `get_documents`, and `answer_query` over Streamable HTTP (with auto-refreshing ADC Bearer via `header_provider` + `X-Goog-User-Project`), grounding student guides and `google-cloud-*` SDK assertions in live official GCP docs.
 2. **Filesystem MCP (`@modelcontextprotocol/server-filesystem`)**: Scopes file authoring strictly to the target rule repository root (`PATHS.tests_root.parent`).
 3. **Native ADK `SkillToolset` (`21` Skills, `SkillDiscoveryMode.LAZY`)**: `scripts/sync_google_skills.py` syncs `18` curated official Google Cloud skills (`github.com/google/skills`) + official HashiCorp `terraform-style-guide` (`github.com/hashicorp/agent-skills`) into `.gcp-skills/`, alongside repo-local `gcp-game-tf` and `gcp-game-vpc`. `SkillToolset` loads skills on demand (`tool_filter=["list_skills", "load_skill", "load_skill_resource"]`) with `run_skill_script` double-blocked in both `tool_filter` and `AdkToolGuardMiddleware.before_tool_callback`. Repo-local `gcp-game-tf` rules always take precedence (Console-only `instruction.md`, single-file Terraform fixtures, pure Python `google-cloud-*` `test_05_check.py`), and `validate_tf_local` (`terraform validate` + `python-hcl2` + `gcp_policy.py`) verifies HCL locally with zero Docker containers.
+
+> **Why this design? (Live Developer Knowledge MCP + Synced `SkillToolset` for CI/CD Drift Catch-Up):** Frozen LLM weights and static prompt instructions inevitably lag behind live Google Cloud APIs, Terraform provider updates, IAM default changes, and Vertex AI model retirements (such as `gemini-2.5-flash`). Grounding `Generator` and `Fixer` in live **Google Developer Knowledge MCP** + synced `google/skills` + local `terraform validate` is what powers **CI/CD drift detection and automatic catch-up**: when an existing lab breaks in live CI, the pipeline automatically pulls current official docs and repairs or regenerates fresh tasks (and private cohort banks off GitHub) without manual rewrites.
 
 ***
 
