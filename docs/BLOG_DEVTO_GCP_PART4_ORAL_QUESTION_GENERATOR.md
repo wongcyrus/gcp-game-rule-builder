@@ -4,7 +4,7 @@ published: false
 description: "How we adapted Loop Engineering to build a 4-Agent Cyclic Google ADK Oral Question Bank Generator using Google Developer Knowledge MCP, 21 LAZY ADK Skills, spoken HK Cantonese (zh-HK) guards, and 3-way NFKC calibration."
 tags: gcp, googleadk, gemini, gde
 series: "HKIIT Cloud Guardians & Autonomous Google ADK Lab Generator"
-cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/cover_part4_oral_gen_gde.jpg?v=1
+cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/main/docs/images/cover_part4_oral_gen_gde.jpg?v=2
 ---
 
 <!-- Dev.to Publishing Note: Select the "Google Developer Experts" organization before publishing. -->
