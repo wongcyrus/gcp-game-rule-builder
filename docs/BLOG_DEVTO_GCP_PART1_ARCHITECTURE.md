@@ -9,9 +9,9 @@ cover_image: https://raw.githubusercontent.com/wongcyrus/gcp-game-rule-builder/m
 
 {% youtube UTMD8m_FJo4 %}
 
-> 🎬 **[Watch the 6-Agent Motion-Comic Story (`https://youtu.be/UTMD8m_FJo4`)](https://youtu.be/UTMD8m_FJo4)** · **[Official Master Promotion Video (`https://youtu.be/Fa7r0hW3a1Y`)](https://youtu.be/Fa7r0hW3a1Y)**
+> 🎬 **[Watch the 6-Agent Motion-Comic Story (`https://youtu.be/UTMD8m_FJo4`)](https://youtu.be/UTMD8m_FJo4)** · **[Official Master Promotion Video (`https://youtu.be/o6ftj8GZlwA`)](https://youtu.be/o6ftj8GZlwA)**
 
-> 📺 **Full Video Playlist:** [HKIIT Cloud Guardians — Official Demos & Google ADK Guides (All 14 Videos)](https://www.youtube.com/playlist?list=PLNSMDTV0RoT4)
+> 📺 **Full Video Playlist:** [HKIIT Cloud Guardians — Official Demos & Google ADK Guides (All 15 Videos)](https://www.youtube.com/playlist?list=PLNSMDTV0RoT4)
 
 > **Series Overview**:
 > - **Part 1**: *Learn Google Cloud by Playing a Cloud Guardians RPG* — the gamified learning experience, 36-floor real-scale HKDI & IVE (Lee Wai Lee) Campus / HKIIT, Living GCP Architecture World, Buddy Trails, **4 real Firestore DB score paths** (live GCP CloudMon labs with zero `???` masking, 101 speak-once GCP concepts, Voice-Only Oral Defense, and 16 graded GCP mini-games) + 3 hidden campus Easter eggs & 8 lore scrolls, 5 on-device Gemma 4 E2B WebGPU UX capabilities (Battle AI Tutor `0%` XP penalty, Multi-Turn Trainer Stylist with `apply_trainer_look`, 100% GCP Name Picker, 203 Floor-Aware NPCs, Live Battle Narrator), `Solo mode` ↔ `Join campus` with contextual nearby `Private chat`, Trilingual UI switcher (`EN` | `繁體` | `简体`), and classroom Exam Mode.
@@ -196,7 +196,7 @@ def _make_random_helpers(seed: str) -> tuple[Any, Any]:
 - **Part 3 6-Agent Motion-Comic Story Video**: [Watch on YouTube (`UTMD8m_FJo4`)](https://youtu.be/UTMD8m_FJo4)
 - **Part 4 Google ADK Architecture Video**: [Watch on YouTube (`jomz9n-c4Xw`)](https://youtu.be/jomz9n-c4Xw)
 - **Part 5 `$0.26` Cycle & `$80` Scale-Up Video**: [Watch on YouTube (`lpd23woN9Go`)](https://youtu.be/lpd23woN9Go)
-- **Official Master Promotion Video (`4:00`)**: [Watch on YouTube (`Fa7r0hW3a1Y`)](https://youtu.be/Fa7r0hW3a1Y)
+- **Official Master Promotion Video (`5:40`)**: [Watch on YouTube (`o6ftj8GZlwA`)](https://youtu.be/o6ftj8GZlwA)
 
 In **Part 4**, we open the hood on Google ADK: how `AdkToolGuardMiddleware` implements `before_tool_callback`, `after_tool_callback`, and `after_model_callback`, plus the 11 real bugs we hit and fixed (including ADK `branch` isolation and scaling Loop 1 past 160 tasks).
 
